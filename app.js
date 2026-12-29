@@ -664,7 +664,8 @@ function renderThemeButtonOnly() {
 }
 
 function renderModelCard() {
-  const visible = state.model !== "ready" && state.model !== "checking";
+  const visible =
+    state.model === "missing" || state.model === "downloading" || state.model === "error";
   dom.modelCard.hidden = !visible;
   if (!visible) return;
 
@@ -691,14 +692,6 @@ function renderModelCard() {
     return;
   }
 
-  if (state.model === "cached") {
-    dom.modelDesc.textContent = t("modelDesc");
-    dom.modelNote.hidden = false;
-    dom.modelNote.dataset.tone = "ok";
-    dom.modelNote.textContent = t("modelCached");
-    return;
-  }
-
   if (state.model === "downloading") {
     const percent = Math.round(clamp(state.modelProgress, 0, 1) * 100);
     dom.modelDesc.textContent = t("modelDesc");
@@ -706,15 +699,6 @@ function renderModelCard() {
     dom.modelProgress.value = clamp(state.modelProgress, 0, 1);
     dom.modelProgress.setAttribute("aria-label", t("modelProgressAria"));
     dom.modelProgressText.textContent = t("modelDownloading", { percent });
-    return;
-  }
-
-  if (state.model === "loading") {
-    dom.modelDesc.textContent = t("modelDesc");
-    dom.modelProgressWrap.hidden = false;
-    dom.modelProgress.removeAttribute("value");
-    dom.modelProgress.setAttribute("aria-label", t("modelProgressAria"));
-    dom.modelProgressText.textContent = t("modelLoading");
     return;
   }
 
@@ -1550,10 +1534,6 @@ function cancelFileJob() {
 
 function onFileChosen(file) {
   if (!file) return;
-  if (file.type && !file.type.startsWith("audio/") && !file.type.startsWith("video/")) {
-    setStatus("fileUnreadable", null, "error");
-    return;
-  }
   transcribeFileFlow(file);
 }
 
