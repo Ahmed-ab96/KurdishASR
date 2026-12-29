@@ -14,6 +14,9 @@ const MODEL_BYTES = 36787158;
 const STORE_THEME = "kstt-theme";
 const STORE_UI_LANG = "kstt-ui-lang";
 const STORE_SPEECH_LANG = "kstt-speech-lang";
+const STORE_HISTORY_ENABLED = "kstt-history-enabled";
+const HISTORY_KEY = "kstt-history-v1";
+const MAX_HISTORY = 50;
 const THEMES = ["system", "light", "dark"];
 
 const VENDOR_BASE = new URL("./vendor/tinyasr/", import.meta.url);
@@ -70,6 +73,14 @@ const dom = {
   clearDialog: $("clearDialog"),
   clearCancelBtn: $("clearCancelBtn"),
   clearConfirmBtn: $("clearConfirmBtn"),
+  historyToggle: $("historyToggle"),
+  historyClearAllBtn: $("historyClearAllBtn"),
+  historyNote: $("historyNote"),
+  historyList: $("historyList"),
+  historyEmpty: $("historyEmpty"),
+  historyClearDialog: $("historyClearDialog"),
+  historyClearCancelBtn: $("historyClearCancelBtn"),
+  historyClearConfirmBtn: $("historyClearConfirmBtn"),
   attributionLink: $("attributionLink"),
 };
 
@@ -80,6 +91,8 @@ const ICONS = {
   light: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`,
   dark: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>`,
   check: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`,
+  historyOpen: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h11"/><path d="m11 8 4 4-4 4"/><path d="M18 5v14"/></svg>`,
+  historyDelete: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>`,
 };
 
 const THEME_LABEL_KEYS = {
@@ -135,6 +148,9 @@ const state = {
   activeRecording: null,
   fileJob: null,
   followTranscript: true,
+  historyAvailable: true,
+  historyEnabled: readStore(STORE_HISTORY_ENABLED) === "1",
+  historyItems: [],
 };
 
 let worker = null;
@@ -332,6 +348,24 @@ const transcript = {
     }
     return parts.filter((part) => part.trim().length > 0).join("\n\n");
   },
+
+  loadText(text) {
+    const parts = String(text || "")
+      .replace(/\r\n/g, "\n")
+      .split(/\n{2,}/)
+      .map((part) => part.trim())
+      .filter(Boolean);
+    this.paragraphs = parts.length
+      ? parts.map((part) =>
+          part
+            .split(/\s+/)
+            .filter(Boolean)
+            .map((word) => ({ text: word, join: false })),
+        )
+      : [[]];
+    this.open = [];
+    this.tail = [];
+  },
 };
 
 function appendWords(parent, words, kind, leadingSpace) {
@@ -502,6 +536,7 @@ function applyLanguage(options = {}) {
   applyTheme(false);
   renderAll();
   renderTranscript();
+  renderHistory();
 }
 
 function setUiLanguage(lang) {
@@ -934,6 +969,7 @@ function onWorkerMessage(event) {
     resetWaveform();
     renderAll();
     renderTranscript();
+    saveCompletedTranscript(rec && rec.baselineText ? rec.baselineText : "");
     if (finishKey) setStatus(finishKey, null, "error");
     else if (transcript.hasCommitted()) setStatus("statusStopped", null, "success");
     else setStatus("noSpeech", null, "neutral");
@@ -1317,6 +1353,7 @@ async function startRecordingFlow() {
     }
 
     if (!worker) throw Object.assign(new Error("engine missing"), { code: "micUnsupported" });
+    pending.baselineText = transcript.toText();
     worker.postMessage({ type: "start", lang: LANGUAGES[state.speechLang].code });
     transcript.newParagraph();
     renderTranscript();
@@ -1433,6 +1470,7 @@ function finishFileJob(kind, statusKey = null) {
   }
   renderFileProgress();
   renderControls();
+  if (kind === "done") saveCompletedTranscript();
 }
 
 async function transcribeFileFlow(file) {
@@ -1597,6 +1635,247 @@ function clearTranscript() {
   renderAll();
 }
 
+// ---------- Local history ----------
+
+function historyStorageAvailable() {
+  try {
+    const key = "__kstt_history_test__";
+    localStorage.setItem(key, "1");
+    localStorage.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function loadHistoryItems() {
+  const raw = readStore(HISTORY_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.items) ? parsed.items : [];
+    return list
+      .filter(
+        (item) =>
+          item &&
+          typeof item.id === "string" &&
+          typeof item.ts === "number" &&
+          typeof item.text === "string" &&
+          item.text.trim().length > 0,
+      )
+      .map((item) => ({
+        id: item.id,
+        ts: item.ts,
+        lang: validLang(item.lang) || "kurmanji",
+        text: item.text.trim(),
+      }))
+      .slice(0, MAX_HISTORY);
+  } catch {
+    return [];
+  }
+}
+
+function persistHistory() {
+  if (!state.historyAvailable) return false;
+  let items = state.historyItems.slice();
+  for (;;) {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
+      state.historyItems = items;
+      return true;
+    } catch {
+      if (items.length > 1) items.pop();
+      else return false;
+    }
+  }
+}
+
+function formatHistoryTime(ts) {
+  const date = new Date(ts);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function renderHistory() {
+  if (!dom.historyList || !dom.historyToggle) return;
+  const available = state.historyAvailable;
+  const items = state.historyItems;
+  dom.historyToggle.checked = available && state.historyEnabled;
+  dom.historyToggle.disabled = !available;
+  dom.historyClearAllBtn.hidden = !available || items.length === 0;
+  dom.historyNote.hidden = true;
+  dom.historyNote.removeAttribute("data-tone");
+  dom.historyNote.textContent = "";
+  dom.historyList.innerHTML = "";
+  if (!available) {
+    dom.historyList.hidden = true;
+    dom.historyEmpty.hidden = false;
+    dom.historyEmpty.textContent = t("historyUnavailable");
+    return;
+  }
+  dom.historyEmpty.hidden = false;
+  if (!items.length) {
+    dom.historyList.hidden = true;
+    dom.historyEmpty.textContent = t(state.historyEnabled ? "historyEmptyOn" : "historyEmptyOff");
+    return;
+  }
+  dom.historyList.hidden = false;
+  dom.historyEmpty.hidden = true;
+  if (!state.historyEnabled) {
+    dom.historyNote.hidden = false;
+    dom.historyNote.dataset.tone = "warn";
+    dom.historyNote.textContent = t("historyOffWithItems");
+  }
+
+  const fragment = document.createDocumentFragment();
+  for (const item of items) {
+    const lang = LANGUAGES[item.lang] || LANGUAGES.kurmanji;
+    const li = document.createElement("li");
+    li.className = "history-item";
+
+    const head = document.createElement("div");
+    head.className = "history-item-head";
+    const meta = document.createElement("div");
+    meta.className = "history-meta";
+    const langTag = document.createElement("span");
+    langTag.className = "history-lang";
+    langTag.textContent = lang.label;
+    const time = document.createElement("time");
+    time.className = "history-time";
+    time.dir = "ltr";
+    time.dateTime = new Date(item.ts).toISOString();
+    time.textContent = formatHistoryTime(item.ts);
+    meta.append(langTag, time);
+    head.appendChild(meta);
+
+    const text = document.createElement("p");
+    text.className = "history-item-text";
+    text.dir = lang.dir;
+    text.lang = lang.htmlLang;
+    text.textContent = item.text;
+
+    const actions = document.createElement("div");
+    actions.className = "history-item-actions";
+    actions.setAttribute("role", "group");
+    actions.setAttribute("aria-label", t("historyActionsAria"));
+
+    const openBtn = document.createElement("button");
+    openBtn.type = "button";
+    openBtn.className = "chip-btn";
+    openBtn.dataset.historyAction = "open";
+    openBtn.dataset.historyId = item.id;
+    openBtn.setAttribute("aria-label", t("historyOpenAria"));
+    const openIcon = document.createElement("span");
+    openIcon.setAttribute("aria-hidden", "true");
+    openIcon.innerHTML = ICONS.historyOpen;
+    const openText = document.createElement("span");
+    openText.textContent = t("historyLoad");
+    openBtn.append(openIcon, openText);
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "chip-btn chip-danger";
+    deleteBtn.dataset.historyAction = "delete";
+    deleteBtn.dataset.historyId = item.id;
+    deleteBtn.setAttribute("aria-label", t("historyDeleteAria"));
+    const deleteIcon = document.createElement("span");
+    deleteIcon.setAttribute("aria-hidden", "true");
+    deleteIcon.innerHTML = ICONS.historyDelete;
+    const deleteText = document.createElement("span");
+    deleteText.textContent = t("historyDelete");
+    deleteBtn.append(deleteIcon, deleteText);
+
+    actions.append(openBtn, deleteBtn);
+    li.append(head, text, actions);
+    fragment.appendChild(li);
+  }
+  dom.historyList.appendChild(fragment);
+}
+
+function addHistoryEntry(text, lang = state.speechLang) {
+  const clean = String(text || "").trim();
+  if (!clean || !state.historyEnabled || !state.historyAvailable) return false;
+  const normalizedLang = validLang(lang) || state.speechLang;
+  const last = state.historyItems[0];
+  if (last && last.text === clean && last.lang === normalizedLang) return false;
+  const entry = {
+    id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    ts: Date.now(),
+    lang: normalizedLang,
+    text: clean,
+  };
+  state.historyItems.unshift(entry);
+  if (state.historyItems.length > MAX_HISTORY) state.historyItems.length = MAX_HISTORY;
+  const saved = persistHistory();
+  renderHistory();
+  if (saved) showToast(t("historySaved"));
+  else showToast(t("historySaveFailed"), true);
+  return saved;
+}
+
+function saveCompletedTranscript(baselineText = "") {
+  if (!state.historyEnabled || !state.historyAvailable) return;
+  const full = transcript.toText().trim();
+  if (!full) return;
+  let text = full;
+  const base = String(baselineText || "").trim();
+  if (base && full.startsWith(base)) {
+    text = full.slice(base.length).replace(/^\s+/, "").trim();
+  }
+  if (text) addHistoryEntry(text, state.speechLang);
+}
+
+function setHistoryEnabled(enabled) {
+  if (!state.historyAvailable) return;
+  state.historyEnabled = Boolean(enabled);
+  writeStore(STORE_HISTORY_ENABLED, state.historyEnabled ? "1" : "0");
+  if (state.historyEnabled && !isBusy()) {
+    const text = transcript.toText().trim();
+    if (text) addHistoryEntry(text, state.speechLang);
+  }
+  renderHistory();
+}
+
+function deleteHistoryEntry(id) {
+  if (!state.historyAvailable) return;
+  const before = state.historyItems.length;
+  state.historyItems = state.historyItems.filter((item) => item.id !== id);
+  if (state.historyItems.length === before) return;
+  const saved = persistHistory();
+  renderHistory();
+  if (saved) showToast(t("historyDeleted"));
+  else showToast(t("historySaveFailed"), true);
+}
+
+function clearAllHistory() {
+  if (!state.historyAvailable) return;
+  state.historyItems = [];
+  const saved = persistHistory();
+  renderHistory();
+  if (saved) showToast(t("historyCleared"));
+  else showToast(t("historySaveFailed"), true);
+}
+
+function openHistoryEntry(id) {
+  if (isBusy()) return;
+  const item = state.historyItems.find((entry) => entry.id === id);
+  if (!item) return;
+  if (state.speechLang !== item.lang) {
+    state.speechLang = item.lang;
+    writeStore(STORE_SPEECH_LANG, state.speechLang);
+  }
+  transcript.loadText(item.text);
+  state.followTranscript = true;
+  renderControls();
+  renderTranscript();
+  showToast(t("historyLoaded"));
+  if (dom.transcript && dom.transcript.scrollIntoView) {
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    dom.transcript.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  }
+}
+
 // ---------- Event wiring ----------
 
 function switchMode(mode) {
@@ -1712,6 +1991,31 @@ function wireEvents() {
     if (event.target === dom.clearDialog) dom.clearDialog.close();
   });
 
+  dom.historyToggle.addEventListener("change", () => setHistoryEnabled(dom.historyToggle.checked));
+  dom.historyList.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-history-action]");
+    if (!btn) return;
+    const id = btn.dataset.historyId;
+    if (btn.dataset.historyAction === "open") openHistoryEntry(id);
+    else if (btn.dataset.historyAction === "delete") deleteHistoryEntry(id);
+  });
+  dom.historyClearAllBtn.addEventListener("click", () => {
+    if (!state.historyItems.length) return;
+    if (dom.historyClearDialog && typeof dom.historyClearDialog.showModal === "function") {
+      dom.historyClearDialog.showModal();
+    } else if (window.confirm(t("historyClearTitle"))) {
+      clearAllHistory();
+    }
+  });
+  dom.historyClearCancelBtn.addEventListener("click", () => dom.historyClearDialog.close());
+  dom.historyClearConfirmBtn.addEventListener("click", () => {
+    dom.historyClearDialog.close();
+    clearAllHistory();
+  });
+  dom.historyClearDialog.addEventListener("click", (event) => {
+    if (event.target === dom.historyClearDialog) dom.historyClearDialog.close();
+  });
+
   dom.modelActionBtn.addEventListener("click", async () => {
     if (dom.modelActionBtn.disabled) return;
     try {
@@ -1754,6 +2058,12 @@ function wireEvents() {
       dom.clearDialog.close();
     });
   }
+  if (dom.historyClearDialog) {
+    dom.historyClearDialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      dom.historyClearDialog.close();
+    });
+  }
 }
 
 // ---------- Boot ----------
@@ -1774,6 +2084,8 @@ function boot() {
   resetWaveform();
   resetTimer();
   wireEvents();
+  state.historyAvailable = historyStorageAvailable();
+  state.historyItems = state.historyAvailable ? loadHistoryItems() : [];
   applyLanguage({ save: true });
   setStatus("statusEngineLoading", null, "active");
   registerServiceWorker();
