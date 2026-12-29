@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ku" dir="ltr" data-theme="system">
+<html lang="ckb" dir="rtl" data-theme="system">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,6 +10,13 @@
   <script>
     (function () {
       try {
+        var ui = localStorage.getItem("kstt-ui-lang");
+        if (ui !== "kurmanji" && ui !== "sorani") {
+          var speech = localStorage.getItem("kstt-speech-lang");
+          ui = speech === "kurmanji" || speech === "sorani" ? speech : "sorani";
+        }
+        document.documentElement.lang = ui === "sorani" ? "ckb" : "ku";
+        document.documentElement.dir = ui === "sorani" ? "rtl" : "ltr";
         var mode = localStorage.getItem("kstt-theme");
         if (mode !== "light" && mode !== "dark" && mode !== "system") mode = "system";
         document.documentElement.dataset.theme = mode;
@@ -61,13 +68,11 @@
         <span data-i18n="speechLanguage">Zimanê axaftinê</span>
       </div>
       <div class="segmented speech-lang" id="speechLangGroup" role="group" aria-label="Zimanê axaftinê hilbijêre" data-i18n-aria-label="speechLangAria">
-        <button type="button" id="speechKurmanji" data-speech-lang="kurmanji" aria-pressed="true">
+        <button type="button" id="speechKurmanji" data-speech-lang="kurmanji" aria-pressed="false" aria-label="Kurmancî" title="Kurmancî">
           <span class="lang-name">Kurmancî</span>
-          <span class="lang-script" dir="ltr">ABC</span>
         </button>
-        <button type="button" id="speechSorani" data-speech-lang="sorani" aria-pressed="false">
-          <span class="lang-name">کوردیی ناوەندی</span>
-          <span class="lang-script" dir="rtl">ئەبجەد</span>
+        <button type="button" id="speechSorani" data-speech-lang="sorani" aria-pressed="true" aria-label="کوردیی ناوەندی" title="کوردیی ناوەندی">
+          <span class="lang-name" lang="ckb" dir="rtl">سۆرانی</span>
         </button>
       </div>
     </section>
@@ -155,6 +160,10 @@
             <svg viewBox="0 0 24 24" focusable="false"><path d="M9 7H5a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2v1a3 3 0 0 1-3 3"/><path d="M19 7h-4a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2v1a3 3 0 0 1-3 3"/></svg>
           </span>
           <h2 id="transcriptTitle" data-i18n="transcriptTitle">Nivîs</h2>
+          <button type="button" class="chip-btn edit-btn" id="editBtn" disabled>
+            <span id="editIcon" aria-hidden="true"></span>
+            <span id="editLabel"></span>
+          </button>
         </div>
         <div class="transcript-actions" role="group" aria-label="Kirarên nivîsê" data-i18n-aria-label="actionGroupAria">
           <button type="button" class="chip-btn" id="copyBtn" disabled>

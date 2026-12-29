@@ -68,6 +68,9 @@ const dom = {
   copyBtn: $("copyBtn"),
   downloadBtn: $("downloadBtn"),
   clearBtn: $("clearBtn"),
+  editBtn: $("editBtn"),
+  editIcon: $("editIcon"),
+  editLabel: $("editLabel"),
   toast: $("toast"),
   clearDialog: $("clearDialog"),
   clearCancelBtn: $("clearCancelBtn"),
@@ -91,7 +94,9 @@ const ICONS = {
   dark: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>`,
   check: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`,
   historyOpen: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h11"/><path d="m11 8 4 4-4 4"/><path d="M18 5v14"/></svg>`,
+  historyCopy: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 16V6a2 2 0 0 1 2-2h8"/></svg>`,
   historyDelete: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>`,
+  edit: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m13.5 6.5 3 3"/></svg>`,
 };
 
 const THEME_LABEL_KEYS = {
@@ -120,16 +125,11 @@ function validLang(value) {
   return value === "kurmanji" || value === "sorani" ? value : null;
 }
 
-function browserLanguage() {
-  const raw = (navigator.languages && navigator.languages[0]) || navigator.language || "";
-  const lower = raw.toLowerCase();
-  if (lower.startsWith("ckb") || lower.startsWith("ar") || lower.startsWith("fa")) return "sorani";
-  return "kurmanji";
-}
+// Default language is Sorani when nothing is saved.
 
 const savedUi = validLang(readStore(STORE_UI_LANG));
 const savedSpeech = validLang(readStore(STORE_SPEECH_LANG));
-const fallbackLang = browserLanguage();
+const fallbackLang = "sorani";
 
 const state = {
   uiLang: savedUi || savedSpeech || fallbackLang,
@@ -150,6 +150,8 @@ const state = {
   historyAvailable: true,
   historyEnabled: readStore(STORE_HISTORY_ENABLED) === "1",
   historyItems: [],
+  editing: false,
+  editBaseline: "",
 };
 
 let worker = null;
@@ -351,7 +353,7 @@ const transcript = {
   loadText(text) {
     const parts = String(text || "")
       .replace(/\r\n/g, "\n")
-      .split(/\n{2,}/)
+      .split(/\n+/)
       .map((part) => part.trim())
       .filter(Boolean);
     this.paragraphs = parts.length
@@ -391,6 +393,8 @@ function renderTranscript() {
   const meta = LANGUAGES[state.speechLang];
   el.dir = meta.dir;
   el.lang = meta.htmlLang;
+  el.contentEditable = state.editing ? "true" : "false";
+  el.classList.toggle("is-editing", state.editing);
   el.innerHTML = "";
 
   if (!transcript.hasText()) {
@@ -462,6 +466,7 @@ function renderTranscript() {
   if (state.followTranscript) {
     el.scrollTop = el.scrollHeight;
   }
+  renderEditButton();
   renderActions();
 }
 
@@ -539,6 +544,7 @@ function applyLanguage(options = {}) {
 
 function setUiLanguage(lang) {
   if (!validLang(lang) || state.uiLang === lang) return;
+  if (state.editing) finishEditing(true);
   state.uiLang = lang;
   writeStore(STORE_UI_LANG, state.uiLang);
   applyLanguage({ save: false });
@@ -577,7 +583,7 @@ function renderStatus() {
 // ---------- Actions and controls ----------
 
 function isBusy() {
-  return state.phase !== "idle" || state.fileJob !== null;
+  return state.phase !== "idle" || state.fileJob !== null || state.editing;
 }
 
 function renderActions() {
@@ -589,6 +595,7 @@ function renderActions() {
   dom.copyBtn.setAttribute("aria-label", t("copyAria"));
   dom.downloadBtn.setAttribute("aria-label", t("downloadAria"));
   dom.clearBtn.setAttribute("aria-label", t("clearAria"));
+  renderEditButton();
 }
 
 function renderMode() {
@@ -611,7 +618,7 @@ function renderRecordPanel() {
   dom.recordBtn.classList.toggle("is-recording", recording);
   dom.recordBtn.classList.toggle("is-preparing", preparing);
   dom.recordBtn.classList.toggle("is-stopping", stopping);
-  dom.recordBtn.disabled = !ready || stopping || blockedByFile;
+  dom.recordBtn.disabled = !ready || stopping || blockedByFile || state.editing;
 
   if (recording) {
     dom.recordIcon.innerHTML = ICONS.stop;
@@ -1537,23 +1544,142 @@ function onFileChosen(file) {
   transcribeFileFlow(file);
 }
 
+// ---------- Transcript editing ----------
+
+function renderEditButton() {
+  if (!dom.editBtn || !dom.editIcon || !dom.editLabel) return;
+  const editing = state.editing;
+  const canEdit = editing || (!isBusy() && transcript.hasText());
+  dom.editBtn.disabled = !canEdit;
+  dom.editBtn.classList.toggle("is-editing", editing);
+  const label = t(editing ? "saveEdit" : "editText");
+  const aria = t(editing ? "saveEditAria" : "editAria");
+  dom.editIcon.innerHTML = editing ? ICONS.check : ICONS.edit;
+  dom.editLabel.textContent = label;
+  dom.editBtn.setAttribute("aria-label", aria);
+  dom.editBtn.title = aria;
+}
+
+function placeCaretAtEnd(el) {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  range.collapse(false);
+  const selection = window.getSelection();
+  if (!selection) return;
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function insertPlainText(text) {
+  const selection = window.getSelection();
+  if (!selection || !selection.rangeCount) return;
+  const range = selection.getRangeAt(0);
+  range.deleteContents();
+  const node = document.createTextNode(text);
+  range.insertNode(node);
+  range.setStartAfter(node);
+  range.collapse(true);
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function startEditing() {
+  if (state.editing || isBusy() || !transcript.hasText()) return;
+  state.editing = true;
+  state.editBaseline = transcript.toText();
+  renderControls();
+  const el = dom.transcript;
+  el.contentEditable = "true";
+  el.setAttribute("role", "textbox");
+  el.setAttribute("aria-multiline", "true");
+  el.classList.add("is-editing");
+  el.focus({ preventScroll: true });
+  placeCaretAtEnd(el);
+  el.scrollTop = el.scrollHeight;
+}
+
+function updateHistoryAfterEdit(beforeText, afterText) {
+  if (!state.historyEnabled || !state.historyAvailable) return;
+  if (!beforeText || !afterText || beforeText === afterText) return;
+  const last = state.historyItems[0];
+  if (!last || last.text !== beforeText || last.lang !== state.speechLang) return;
+  state.historyItems[0] = { ...last, text: afterText, ts: Date.now() };
+  const saved = persistHistory();
+  renderHistory();
+  if (!saved) showToast(t("historySaveFailed"), true);
+}
+
+function finishEditing(save = true) {
+  if (!state.editing) return;
+  const el = dom.transcript;
+  const before = state.editBaseline;
+  let changed = false;
+  if (save) {
+    transcript.loadText(el.innerText);
+    const after = transcript.toText();
+    changed = after !== before;
+    updateHistoryAfterEdit(before, after);
+  }
+  state.editing = false;
+  state.editBaseline = "";
+  el.contentEditable = "false";
+  el.removeAttribute("role");
+  el.removeAttribute("aria-multiline");
+  el.classList.remove("is-editing");
+  renderAll();
+  renderTranscript();
+  if (save) {
+    if (changed) showToast(t("editSaved"));
+    if (state.engine === "ready" && state.model === "ready" && !isBusy()) {
+      setStatus("statusReady", null, "neutral");
+    }
+  }
+}
+
+function onTranscriptPaste(event) {
+  if (!state.editing) return;
+  event.preventDefault();
+  const text = event.clipboardData ? event.clipboardData.getData("text/plain") : "";
+  if (text) insertPlainText(text);
+}
+
+function onTranscriptKeydown(event) {
+  if (!state.editing) return;
+  if (event.key === "Enter") {
+    event.preventDefault();
+    insertPlainText("\n");
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    finishEditing(true);
+  }
+}
+
 // ---------- Transcript actions ----------
+
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+    return fallbackCopy(text);
+  } catch {
+    return fallbackCopy(text);
+  }
+}
 
 async function copyTranscript() {
   const text = transcript.toText();
   if (!text) return;
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
-    } else {
-      const ok = fallbackCopy(text);
-      if (!ok) throw new Error("copy failed");
-    }
-    showToast(t("copied"));
-  } catch {
-    if (fallbackCopy(text)) showToast(t("copied"));
-    else showToast(t("copyFailed"), true);
-  }
+  if (await copyText(text)) showToast(t("copied"));
+  else showToast(t("copyFailed"), true);
+}
+
+async function copyHistoryEntry(id) {
+  const item = state.historyItems.find((entry) => entry.id === id);
+  if (!item) return;
+  if (await copyText(item.text)) showToast(t("copied"));
+  else showToast(t("copyFailed"), true);
 }
 
 function fallbackCopy(text) {
@@ -1763,7 +1889,20 @@ function renderHistory() {
     deleteText.textContent = t("historyDelete");
     deleteBtn.append(deleteIcon, deleteText);
 
-    actions.append(openBtn, deleteBtn);
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "chip-btn";
+    copyBtn.dataset.historyAction = "copy";
+    copyBtn.dataset.historyId = item.id;
+    copyBtn.setAttribute("aria-label", t("historyCopyAria"));
+    const copyIcon = document.createElement("span");
+    copyIcon.setAttribute("aria-hidden", "true");
+    copyIcon.innerHTML = ICONS.historyCopy;
+    const copyText = document.createElement("span");
+    copyText.textContent = t("copy");
+    copyBtn.append(copyIcon, copyText);
+
+    actions.append(openBtn, copyBtn, deleteBtn);
     li.append(head, text, actions);
     fragment.appendChild(li);
   }
@@ -1950,6 +2089,12 @@ function wireEvents() {
 
   dom.copyBtn.addEventListener("click", copyTranscript);
   dom.downloadBtn.addEventListener("click", downloadTranscript);
+  dom.editBtn.addEventListener("click", () => {
+    if (state.editing) finishEditing(true);
+    else startEditing();
+  });
+  dom.transcript.addEventListener("paste", onTranscriptPaste);
+  dom.transcript.addEventListener("keydown", onTranscriptKeydown);
 
   dom.clearBtn.addEventListener("click", () => {
     if (isBusy() || !transcript.hasText()) return;
@@ -1974,6 +2119,7 @@ function wireEvents() {
     if (!btn) return;
     const id = btn.dataset.historyId;
     if (btn.dataset.historyAction === "open") openHistoryEntry(id);
+    else if (btn.dataset.historyAction === "copy") copyHistoryEntry(id);
     else if (btn.dataset.historyAction === "delete") deleteHistoryEntry(id);
   });
   dom.historyClearAllBtn.addEventListener("click", () => {

@@ -8,7 +8,7 @@ There is no framework, build step, server, account, or analytics. The repository
 
 - `index.html` — mobile-first layout, an inline head script that applies the saved theme before first paint, and controls for interface language, speech language, theme, mode, recording, upload, status, and transcript actions.
 - `styles.css` — light and dark palettes from CSS custom properties, RTL-aware layout, AA-oriented contrast, focus styles, reduced-motion support, and large touch targets.
-- `app.js` — interaction logic, transcript model and paragraph grouping, local storage, optional local history, model download/cache, file flow, live recording flow, status/error messages, copy/download/clear.
+- `app.js` — interaction logic, transcript model and paragraph grouping, editable transcript text, local storage, optional local history, model download/cache, file flow, live recording flow, status/error messages, copy/download/clear.
 - `i18n.js` — all interface strings and direction metadata in Kurmanji (Latin) and Sorani (Arabic script).
 - `engine/tinyasr-worker.js` — Web Worker adapted from tinyasr's web demo (Apache-2.0). Handles model loading, live sessions, full-context file transcription, progress, and cancellation.
 - `engine/audio.js` — microphone capture with an AudioWorklet resampler to 16 kHz mono, silence fallback, and file decoding/resampling with Web Audio.
@@ -27,7 +27,7 @@ It is then kept in Cache Storage (`kstt-model-ku-v1`) and read from there first,
 
 - **Interface language** (`Kurmancî` / `کوردیی ناوەندی`) controls all labels, statuses, errors, direction, and text alignment.
 - **Speech language** is a separate visible control. It controls recognition (`ku-Kurmanji` or `ku-Sorani`) and the transcript's direction/script. Changing it never re-downloads the model.
-- On first visit both language selectors start with the same default: Sorani for browsers set to Sorani/Arabic/Persian, otherwise Kurmanji. Each selector is remembered separately afterward, and if only one was saved it seeds the other.
+- On first visit both language selectors default to Sorani (the compact `کو` interface and سۆرانی speech) when nothing is saved. Each selector is remembered separately afterward, and if only one was saved it seeds the other.
 - The **theme button** cycles `System → Light → Dark`. System follows the device's light/dark preference live. The chosen mode is stored in `localStorage` under `kstt-theme` and applied by the inline script before the stylesheet loads, so there is no flash of the wrong theme.
 
 ## Optional local history
@@ -36,11 +36,15 @@ History is **off by default**. In the History card, turn on **Keep history on th
 
 - Live recordings save the newly dictated text after Stop, and uploaded files save their transcript after completion.
 - Turning history on also saves the current transcript if there is one.
-- Each entry keeps its timestamp and speech language, and can be opened back into the transcript area (with the matching direction) or deleted individually.
+- Each entry keeps its timestamp and speech language, and can be copied, opened back into the transcript area (with the matching direction), or deleted individually.
 - **Delete all** removes every saved entry after confirmation.
 - Turning history off stops saving new transcripts; existing entries remain until you delete them.
 
 History is stored in this browser only, under `localStorage` key `kstt-history-v1`, with a cap of 50 most recent entries. It is not uploaded anywhere and does not require internet. Clearing browser storage removes it. If device storage is unavailable or full, the app shows a translated message instead of saving silently. The History card has its own privacy note and delete controls in both interfaces.
+
+## Editing the transcript
+
+The transcript area has an **Edit** button (pencil) next to its title. It edits the whole transcript as plain text, keeps the speech language's direction, supports Enter for a new paragraph, and saves with the checkmark button or Escape. While editing, playback/recording controls wait until you save. If history is on and the edited text matches the most recent saved entry, that entry is updated with the edited text.
 
 ## Offline behavior
 
@@ -50,7 +54,7 @@ History is stored in this browser only, under `localStorage` key `kstt-history-v
 4. If the app shell is cached but the model was never downloaded, opening offline shows the localized “connect once” message and disables file/record until a connection is available.
 5. Browser storage can be cleared by the user or the OS; one online visit is then needed to restore the caches.
 
-The service worker uses relative paths and a versioned shell cache (`kstt-shell-v1`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model cache is deliberately separate and is not deleted by shell updates.
+The service worker uses relative paths and a versioned shell cache (`kstt-shell-v5`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model cache is deliberately separate and is not deleted by shell updates.
 
 ## Running locally
 
@@ -114,7 +118,7 @@ No cross-origin isolation or `SharedArrayBuffer` is needed because the engine ru
 4. Upload a Kurdish clip in Kurmanji and in Sorani. Confirm script/direction, progress, cancel, and the final text.
 5. On a phone over HTTPS, dictate in both speech languages. Confirm live partial words are visually distinct, pauses commit words, paragraphs form, and Stop returns cleanly.
 6. Test Copy (toast), Download `.txt`, and Clear (confirmation dialog), in both interface languages.
-7. Open History (off by default): turn it on, finish a live recording and a file upload, confirm both appear locally, open an entry, delete one, and use Delete all. Turn history off and confirm existing entries remain and can still be deleted. Reload and confirm the toggle and entries persist.
+7. Open History (off by default): turn it on, finish a live recording and a file upload, confirm both appear locally, copy an entry, open an entry, delete one, and use Delete all. Turn history off and confirm existing entries remain and can still be deleted. Reload and confirm the toggle and entries persist.
 8. Reload and transcribe again. Confirm the model loads from cache without downloading, and switching speech language does not re-download it.
 9. Load the model once, then go offline and reload. Confirm live and upload flows still work. Clear site data / use a fresh profile offline and confirm the connect-once message.
 10. Deny microphone permission and upload a corrupt file. Confirm clear translated errors.

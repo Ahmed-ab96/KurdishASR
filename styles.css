@@ -431,32 +431,18 @@ a:focus-visible,
 
 .speech-lang {
   flex: 0 1 auto;
+  max-width: 100%;
 }
 
 .speech-lang button {
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  min-height: 48px;
-  padding: 4px 14px;
-  line-height: 1.15;
-}
-
-.speech-lang .lang-name {
-  font-size: 0.86rem;
-}
-
-.speech-lang .lang-script {
-  color: var(--faint);
-  font-size: 0.64rem;
-  font-weight: 650;
-  letter-spacing: 0.03em;
-}
-
-.speech-lang button[aria-pressed="true"] .lang-script {
-  color: var(--accent);
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 /* Model card */
@@ -809,16 +795,12 @@ progress:not([value])::-webkit-progress-value {
   box-shadow: none;
 }
 
-.record-btn.is-recording::before,
-.record-btn.is-preparing::before {
+.record-btn.is-recording::before {
   content: "";
   position: absolute;
   inset: -6px;
   border-radius: 999px;
   pointer-events: none;
-}
-
-.record-btn.is-recording::before {
   border: 2px solid var(--accent);
   animation: pulse-ring 1.7s ease-out infinite;
 }
@@ -828,11 +810,6 @@ progress:not([value])::-webkit-progress-value {
   border-color: var(--line-strong);
   color: var(--text);
   box-shadow: none;
-}
-
-.record-btn.is-preparing::before {
-  border: 2px dashed var(--accent);
-  animation: spin 2s linear infinite;
 }
 
 .record-btn.is-stopping {
@@ -1148,6 +1125,11 @@ progress:not([value])::-webkit-progress-value {
   color: var(--danger-ink);
 }
 
+.transcript-heading .edit-btn {
+  flex: 0 0 auto;
+  margin-inline-start: 4px;
+}
+
 .transcript {
   min-height: 230px;
   max-height: min(52vh, 500px);
@@ -1161,6 +1143,17 @@ progress:not([value])::-webkit-progress-value {
   overflow-wrap: anywhere;
   word-break: break-word;
   overscroll-behavior: contain;
+}
+
+.transcript[contenteditable="true"] {
+  cursor: text;
+  outline: none;
+}
+
+.transcript.is-editing {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  caret-color: var(--accent);
 }
 
 .transcript-paragraph {
@@ -1387,6 +1380,13 @@ progress:not([value])::-webkit-progress-value {
 
 .history-item-actions .chip-btn {
   flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 6px;
+}
+
+.history-item-actions .chip-btn svg {
+  width: 15px;
+  height: 15px;
 }
 
 .history-empty {
@@ -1564,16 +1564,7 @@ progress:not([value])::-webkit-progress-value {
   }
 
   .control-card {
-    align-items: stretch;
-  }
-
-  .speech-lang {
-    width: 100%;
-  }
-
-  .speech-lang button {
-    flex: 1 1 0;
-    min-width: 0;
+    align-items: center;
   }
 
   .speak-panel {
@@ -1613,10 +1604,6 @@ progress:not([value])::-webkit-progress-value {
   .segmented button {
     padding: 0 8px;
     font-size: 0.76rem;
-  }
-
-  .speech-lang .lang-name {
-    font-size: 0.78rem;
   }
 
   .theme-btn {
@@ -1673,18 +1660,13 @@ progress:not([value])::-webkit-progress-value {
     transition-duration: 0.001ms !important;
   }
 
-  .record-btn.is-recording::before,
-  .record-btn.is-preparing::before {
+  .record-btn.is-recording::before {
     animation: none;
   }
 
   .record-btn.is-recording::before {
     opacity: 0.3;
     transform: scale(1.04);
-  }
-
-  .record-btn.is-preparing::before {
-    opacity: 0.45;
   }
 
   progress:not([value]) {
