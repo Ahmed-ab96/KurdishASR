@@ -399,15 +399,26 @@ a:focus-visible,
 
 .control-card {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
   padding: 12px 14px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 18px;
   box-shadow: var(--shadow-sm);
+}
+
+.control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.control-card .mode-tabs {
+  border: 0;
 }
 
 .control-label {
@@ -1109,6 +1120,24 @@ progress:not([value])::-webkit-progress-value {
   display: inline-flex;
 }
 
+.chip-btn.icon-only {
+  flex: 0 0 44px;
+  width: 44px;
+  padding: 0;
+  gap: 0;
+}
+
+.chip-btn.icon-only svg {
+  width: 18px;
+  height: 18px;
+}
+
+.transcript-actions .chip-btn {
+  flex: 0 0 44px;
+  width: 44px;
+  padding: 0;
+}
+
 .chip-btn:hover:not(:disabled) {
   background: var(--surface);
   border-color: var(--line-strong);
@@ -1126,7 +1155,9 @@ progress:not([value])::-webkit-progress-value {
 }
 
 .transcript-heading .edit-btn {
-  flex: 0 0 auto;
+  flex: 0 0 44px;
+  width: 44px;
+  padding: 0;
   margin-inline-start: 4px;
 }
 
@@ -1564,7 +1595,7 @@ progress:not([value])::-webkit-progress-value {
   }
 
   .control-card {
-    align-items: center;
+    align-items: stretch;
   }
 
   .speak-panel {
@@ -1579,15 +1610,6 @@ progress:not([value])::-webkit-progress-value {
 
   .transcript-head {
     align-items: flex-start;
-  }
-
-  .transcript-actions {
-    width: 100%;
-  }
-
-  .chip-btn {
-    flex: 1 1 0;
-    padding: 0 8px;
   }
 
   .model-card {
