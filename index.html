@@ -35,17 +35,16 @@
   <header class="app-header">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 48 48" focusable="false">
-          <circle cx="24" cy="24" r="7.5"/>
-          <g class="sun-rays">
-            <path d="M24 5v7M24 36v7M5 24h7M36 24h7"/>
-            <path d="m10.6 10.6 5 5M32.4 32.4l5 5M10.6 37.4l5-5M32.4 15.6l5-5"/>
-          </g>
+        <svg viewBox="0 0 40 40" focusable="false">
+          <rect class="bar-accent" x="3" y="15" width="4.5" height="10" rx="2.25"/>
+          <rect class="bar-gold" x="10.5" y="9" width="4.5" height="22" rx="2.25"/>
+          <rect class="bar-accent" x="18" y="4.5" width="4.5" height="31" rx="2.25"/>
+          <rect class="bar-gold" x="25.5" y="8" width="4.5" height="24" rx="2.25"/>
+          <rect class="bar-accent" x="33" y="14" width="4.5" height="12" rx="2.25"/>
         </svg>
       </span>
       <div class="brand-text">
         <h1 data-i18n="appName">Deng</h1>
-        <p data-i18n="tagline">Axaftin bo nivîsê</p>
       </div>
     </div>
     <div class="header-controls">
@@ -60,39 +59,6 @@
   </header>
 
   <main class="app-main">
-    <section class="control-card">
-      <div class="control-row">
-        <div class="control-label">
-          <span class="control-kicker" aria-hidden="true">
-            <svg viewBox="0 0 24 24" focusable="false"><path d="M4 9h16M4 15h16"/><circle cx="9" cy="9" r="2.2"/><circle cx="15" cy="15" r="2.2"/></svg>
-          </span>
-          <span data-i18n="speechLanguage">Zimanê axaftinê</span>
-        </div>
-        <div class="segmented speech-lang" id="speechLangGroup" role="group" aria-label="Zimanê axaftinê hilbijêre" data-i18n-aria-label="speechLangAria">
-          <button type="button" id="speechKurmanji" data-speech-lang="kurmanji" aria-pressed="false" aria-label="Kurmancî" title="Kurmancî">
-            <span class="lang-name">Kurmancî</span>
-          </button>
-          <button type="button" id="speechSorani" data-speech-lang="sorani" aria-pressed="true" aria-label="کوردیی ناوەندی" title="کوردیی ناوەندی">
-            <span class="lang-name" lang="ckb" dir="rtl">سۆرانی</span>
-          </button>
-        </div>
-      </div>
-      <nav class="mode-tabs" role="tablist" aria-label="Awaya nivîsandinê" data-i18n-aria-label="modeTabsAria">
-        <button type="button" class="mode-tab" id="speakTab" role="tab" aria-selected="true" aria-controls="speakPanel">
-          <span class="mode-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" focusable="false"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
-          </span>
-          <span data-i18n="modeSpeak">Biaxivîne</span>
-        </button>
-        <button type="button" class="mode-tab" id="uploadTab" role="tab" aria-selected="false" aria-controls="uploadPanel">
-          <span class="mode-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" focusable="false"><path d="M12 16V4"/><path d="m8 8 4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-          </span>
-          <span data-i18n="modeUpload">Barkirin</span>
-        </button>
-      </nav>
-    </section>
-
     <section class="model-card" id="modelCard" hidden>
       <span class="model-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" focusable="false"><path d="M12 3v11"/><path d="m8 10 4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
@@ -112,19 +78,20 @@
       <button type="button" class="btn btn-small" id="modelActionBtn" hidden></button>
     </section>
 
-    <section class="panel speak-panel" id="speakPanel" role="tabpanel" aria-labelledby="speakTab" aria-label="Nivîsandina zindî" data-i18n-aria-label="speakPanelAria">
-      <div class="waveform" id="waveform" aria-hidden="true"></div>
-      <div class="record-area">
+    <section class="panel speak-panel" id="speakPanel" aria-label="Nivîsandina zindî" data-i18n-aria-label="speakPanelAria">
+      <div class="timer" id="timer" aria-hidden="true">00:00</div>
+      <div class="record-hero">
+        <div class="record-orbit" aria-hidden="true"></div>
+        <div class="waveform" id="waveform" aria-hidden="true"></div>
         <button type="button" class="record-btn" id="recordBtn" disabled>
           <span class="record-icon" id="recordIcon" aria-hidden="true"></span>
           <span class="record-label" id="recordLabel">Dest pê bike</span>
         </button>
-        <span class="timer" id="timer" aria-hidden="true">00:00</span>
       </div>
       <p class="hint" id="speakHint" data-i18n="speakHint">Bikeve û bi zelalî biaxivîne. Nivîs dê li vir xuya bibe.</p>
     </section>
 
-    <section class="panel upload-panel" id="uploadPanel" role="tabpanel" aria-labelledby="uploadTab" aria-label="Barkirina faylê" data-i18n-aria-label="uploadPanelAria" hidden>
+    <section class="panel upload-panel" id="uploadPanel" aria-label="Barkirina faylê" data-i18n-aria-label="uploadPanelAria" hidden>
       <div class="dropzone" id="dropzone">
         <span class="drop-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" focusable="false"><path d="M12 16V4"/><path d="m8 8 4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
@@ -153,6 +120,21 @@
       <span class="status-text" id="statusText"></span>
       <span class="offline-chip" id="offlineChip" hidden></span>
     </p>
+
+    <section class="control-card">
+      <div class="segmented speech-lang" id="speechLangGroup" role="group" aria-label="Zimanê axaftinê hilbijêre" data-i18n-aria-label="speechLangAria">
+        <button type="button" id="speechKurmanji" data-speech-lang="kurmanji" aria-pressed="false" aria-label="Kurmancî" title="Kurmancî">
+          <span class="lang-name">Kurmancî</span>
+        </button>
+        <button type="button" id="speechSorani" data-speech-lang="sorani" aria-pressed="true" aria-label="کوردیی ناوەندی" title="کوردیی ناوەندی">
+          <span class="lang-name" lang="ckb" dir="rtl">سۆرانی</span>
+        </button>
+      </div>
+      <button type="button" class="mode-switch" id="modeToggleBtn">
+        <span class="mode-switch-icon" id="modeSwitchIcon" aria-hidden="true"></span>
+        <span id="modeSwitchLabel"></span>
+      </button>
+    </section>
 
     <section class="transcript-card" aria-labelledby="transcriptTitle">
       <div class="transcript-head">

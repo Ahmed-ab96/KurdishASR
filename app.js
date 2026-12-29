@@ -42,8 +42,9 @@ const dom = {
   modelProgress: $("modelProgress"),
   modelProgressText: $("modelProgressText"),
   modelActionBtn: $("modelActionBtn"),
-  speakTab: $("speakTab"),
-  uploadTab: $("uploadTab"),
+  modeToggleBtn: $("modeToggleBtn"),
+  modeSwitchIcon: $("modeSwitchIcon"),
+  modeSwitchLabel: $("modeSwitchLabel"),
   speakPanel: $("speakPanel"),
   uploadPanel: $("uploadPanel"),
   waveform: $("waveform"),
@@ -88,6 +89,7 @@ const dom = {
 
 const ICONS = {
   mic: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path d="M8.5 21h7"/></svg>`,
+  upload: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 16V4"/><path d="m8 8 4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>`,
   stop: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg>`,
   system: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg>`,
   light: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`,
@@ -600,12 +602,13 @@ function renderActions() {
 
 function renderMode() {
   const speak = state.mode === "speak";
-  dom.speakTab.setAttribute("aria-selected", String(speak));
-  dom.uploadTab.setAttribute("aria-selected", String(!speak));
-  dom.speakTab.tabIndex = speak ? 0 : -1;
-  dom.uploadTab.tabIndex = speak ? -1 : 0;
   dom.speakPanel.hidden = !speak;
   dom.uploadPanel.hidden = speak;
+  const label = t(speak ? "modeUpload" : "modeSpeak");
+  dom.modeSwitchIcon.innerHTML = speak ? ICONS.upload : ICONS.mic;
+  dom.modeSwitchLabel.textContent = label;
+  dom.modeToggleBtn.setAttribute("aria-label", label);
+  dom.modeToggleBtn.title = label;
 }
 
 function renderRecordPanel() {
@@ -618,6 +621,8 @@ function renderRecordPanel() {
   dom.recordBtn.classList.toggle("is-recording", recording);
   dom.recordBtn.classList.toggle("is-preparing", preparing);
   dom.recordBtn.classList.toggle("is-stopping", stopping);
+  dom.speakPanel.classList.toggle("is-recording", recording);
+  dom.speakPanel.classList.toggle("is-preparing", preparing);
   dom.recordBtn.disabled = !ready || stopping || blockedByFile || state.editing;
 
   if (recording) {
@@ -651,8 +656,7 @@ function renderControls() {
   dom.speechLangGroup.setAttribute("aria-label", t("speechLangAria"));
   dom.uiLangGroup.setAttribute("aria-label", t("interfaceLangAria"));
 
-  dom.speakTab.disabled = busy;
-  dom.uploadTab.disabled = busy;
+  dom.modeToggleBtn.disabled = busy;
   dom.chooseFileBtn.disabled = !ready || busy;
   dom.fileInput.disabled = !ready || busy;
   dom.dropzone.classList.toggle("is-disabled", !ready || busy);
@@ -2014,24 +2018,8 @@ function wireEvents() {
     if (btn) setSpeechLanguage(btn.dataset.speechLang);
   });
 
-  dom.speakTab.addEventListener("click", () => switchMode("speak"));
-  dom.uploadTab.addEventListener("click", () => switchMode("upload"));
-
-  dom.speakTab.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-      event.preventDefault();
-      const next = state.mode === "speak" ? "upload" : "speak";
-      switchMode(next);
-      (next === "speak" ? dom.speakTab : dom.uploadTab).focus();
-    }
-  });
-  dom.uploadTab.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-      event.preventDefault();
-      const next = state.mode === "speak" ? "upload" : "speak";
-      switchMode(next);
-      (next === "speak" ? dom.speakTab : dom.uploadTab).focus();
-    }
+  dom.modeToggleBtn.addEventListener("click", () => {
+    switchMode(state.mode === "speak" ? "upload" : "speak");
   });
 
   dom.recordBtn.addEventListener("click", onRecordClick);

@@ -54,7 +54,7 @@ The transcript area has an **Edit** button (pencil) next to its title. It edits 
 4. If the app shell is cached but the model was never downloaded, opening offline shows the localized “connect once” message and disables file/record until a connection is available.
 5. Browser storage can be cleared by the user or the OS; one online visit is then needed to restore the caches.
 
-The service worker uses relative paths and a versioned shell cache (`kstt-shell-v6`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model cache is deliberately separate and is not deleted by shell updates.
+The service worker uses relative paths and a versioned shell cache (`kstt-shell-v7`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model cache is deliberately separate and is not deleted by shell updates.
 
 ## Running locally
 
