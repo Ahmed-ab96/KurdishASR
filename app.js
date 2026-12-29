@@ -29,7 +29,6 @@ const dom = {
   metaTheme: document.querySelector('meta[name="theme-color"]'),
   themeBtn: $("themeBtn"),
   themeIcon: $("themeIcon"),
-  themeLabel: $("themeLabel"),
   uiLangGroup: $("uiLangGroup"),
   speechLangGroup: $("speechLangGroup"),
   speechKurmanji: $("speechKurmanji"),
@@ -498,7 +497,6 @@ function applyTheme(announce) {
   updateThemeColor();
   const label = currentThemeLabel();
   dom.themeIcon.innerHTML = ICONS[state.theme];
-  dom.themeLabel.textContent = label;
   dom.themeBtn.setAttribute("aria-label", t("themeAria", { mode: label }));
   dom.themeBtn.title = t("themeAria", { mode: label });
   if (announce) showToast(t("themeChanged", { mode: label }));
@@ -661,7 +659,6 @@ function renderControls() {
 function renderThemeButtonOnly() {
   const label = currentThemeLabel();
   dom.themeIcon.innerHTML = ICONS[state.theme];
-  dom.themeLabel.textContent = label;
   dom.themeBtn.setAttribute("aria-label", t("themeAria", { mode: label }));
   dom.themeBtn.title = t("themeAria", { mode: label });
 }

@@ -217,16 +217,16 @@ a:focus-visible,
   padding-top: max(20px, env(safe-area-inset-top));
   padding-bottom: 14px;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 12px 16px;
+  gap: 10px;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex: 1 1 130px;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -267,6 +267,9 @@ a:focus-visible,
   line-height: 1.08;
   font-weight: 700;
   letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .brand-text p {
@@ -274,12 +277,16 @@ a:focus-visible,
   color: var(--muted);
   font-size: 0.75rem;
   line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .header-controls {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
+  flex: none;
   gap: 8px;
   margin-inline-start: auto;
 }
@@ -324,19 +331,31 @@ a:focus-visible,
   cursor: not-allowed;
 }
 
+.ui-lang {
+  gap: 2px;
+}
+
+.ui-lang button {
+  min-width: 40px;
+  padding: 0 8px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
 .theme-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  width: 44px;
+  height: 44px;
   min-height: 44px;
-  padding: 0 12px;
+  flex: none;
+  padding: 0;
   border: 1px solid var(--line);
   border-radius: 15px;
   background: var(--surface);
   color: var(--text);
-  font-size: 0.8rem;
-  font-weight: 700;
   cursor: pointer;
   box-shadow: var(--shadow-sm);
   transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
@@ -352,13 +371,13 @@ a:focus-visible,
 
 .theme-icon {
   display: inline-flex;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
 }
 
 .theme-icon svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -1540,17 +1559,8 @@ progress:not([value])::-webkit-progress-value {
     width: calc(100% - 28px);
   }
 
-  .header-controls {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .ui-lang {
-    flex: 1 1 auto;
-  }
-
-  .ui-lang button {
-    flex: 1 1 auto;
+  .app-header {
+    gap: 8px;
   }
 
   .control-card {
@@ -1610,8 +1620,8 @@ progress:not([value])::-webkit-progress-value {
   }
 
   .theme-btn {
-    padding: 0 10px;
-    font-size: 0.76rem;
+    width: 44px;
+    padding: 0;
   }
 
   .chip-btn {
@@ -1621,6 +1631,35 @@ progress:not([value])::-webkit-progress-value {
   .wave-bar {
     width: 5px;
     flex-basis: 5px;
+  }
+}
+
+@media (max-width: 350px) {
+  .app-header {
+    gap: 6px;
+  }
+
+  .brand {
+    gap: 8px;
+  }
+
+  .brand-mark {
+    width: 38px;
+    height: 38px;
+  }
+
+  .brand-mark svg {
+    width: 27px;
+    height: 27px;
+  }
+
+  .brand-text p {
+    display: none;
+  }
+
+  .ui-lang button {
+    min-width: 36px;
+    padding: 0 6px;
   }
 }
 
