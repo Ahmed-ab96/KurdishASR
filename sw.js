@@ -1,10 +1,11 @@
 // Offline app shell for Deng. The speech model is cached separately by the app
 // in kstt-model-ku-v1 and is never removed by a shell update.
-const SHELL_CACHE = "kstt-shell-v7";
+const SHELL_CACHE = "kstt-shell-v15";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
+  "./redesign.css",
   "./app.js",
   "./i18n.js",
   "./engine/audio.js",
