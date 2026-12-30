@@ -2,43 +2,46 @@
 .page-wash { background: radial-gradient(120% 42% at 80% 0%, var(--wash-gold), transparent 70%), radial-gradient(90% 34% at 0% 12%, var(--accent-soft), transparent 70%); }
 .app-header { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .brand-text h1 { font-size: 1.6rem; }
-.app-main { gap: 20px; }
+.app-main { gap: 16px; }
 
-/* Buttons: round capsules, solid active state, soft lift */
+/* Buttons. Fixed grid columns so a longer label cannot move anything */
 .segmented { border-radius: 99px; padding: 4px; background: var(--surface); border: 0; box-shadow: var(--shadow); }
 .segmented button { border-radius: 99px; }
 .segmented button[aria-pressed="true"], .segmented button[aria-pressed="true"]:hover:not(:disabled) { background: var(--ink); color: var(--on-ink); }
 .theme-btn { border-radius: 50%; border: 0; box-shadow: var(--shadow); }
-.control-card { display: flex; background: transparent; border: 0; box-shadow: none; padding: 0; justify-content: center; gap: 10px; }
-.mode-switch { border-radius: 99px; background: var(--surface); border: 0; box-shadow: var(--shadow); min-height: 52px; padding-inline: 22px; }
+.control-card { display: grid; grid-template-columns: minmax(0, 1fr) 132px; width: 100%; max-width: 380px; margin-inline: auto; box-sizing: border-box; gap: 10px; padding: 0; background: transparent; border: 0; box-shadow: none; }
+.control-card .speech-lang { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+.mode-switch { width: 132px; height: 52px; justify-content: center; white-space: nowrap; border-radius: 99px; background: var(--surface); border: 0; box-shadow: var(--shadow); }
 
-/* Recorder. --level follows the newest waveform bar, which app.js drives from the mic */
-.speak-panel:not([hidden]), .upload-panel:not([hidden]) { height: 320px; min-height: 320px; display: flex; flex-direction: column; justify-content: center; }
-.speak-panel { gap: 8px; }
+/* Recorder. --level follows the newest waveform bar */
+.speak-panel:not([hidden]), .upload-panel:not([hidden]) { height: 290px; min-height: 290px; display: flex; flex-direction: column; justify-content: center; }
+.speak-panel { gap: 6px; }
 .speak-panel .hint { display: none; }
 .timer { font-size: 2.6rem; font-weight: 500; }
-.record-hero { --level: 0; height: 250px; flex: none; isolation: isolate; }
-.record-hero:has(.wave-bar:last-child[style*="Y(0.2"]) { --level: 0.15; }
-.record-hero:has(.wave-bar:last-child[style*="Y(0.3"]) { --level: 0.3; }
-.record-hero:has(.wave-bar:last-child[style*="Y(0.4"]) { --level: 0.4; }
-.record-hero:has(.wave-bar:last-child[style*="Y(0.5"]) { --level: 0.55; }
-.record-hero:has(.wave-bar:last-child[style*="Y(0.6"]) { --level: 0.65; }
-.record-hero:has(.wave-bar:last-child[style*="Y(0.7"]) { --level: 0.75; }
-.record-hero:has(.wave-bar:last-child[style*="Y(0.8"]) { --level: 0.85; }
-.record-hero:has(.wave-bar:last-child[style*="Y(0.9"]), .record-hero:has(.wave-bar:last-child[style*="Y(1"]) { --level: 1; }
-.record-orbit, .speak-panel.is-recording .record-orbit { width: 220px; height: 220px; animation: none; transform: translate(-50%, -50%) scale(calc(0.9 + var(--level) * 0.45)); transition: transform 0.12s ease-out; }
-.record-hero::before { content: ""; position: absolute; left: 50%; top: 50%; width: 160px; height: 160px; margin: -80px 0 0 -80px; border-radius: 50%; background: var(--accent); opacity: calc(var(--level) * 0.3); transform: scale(calc(1 + var(--level) * 0.55)); transition: transform 0.12s ease-out, opacity 0.12s ease-out; pointer-events: none; z-index: 1; }
-.waveform { inset: 55px -16px; height: auto; gap: 2px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+.record-hero { --level: 0; height: 224px; flex: none; isolation: isolate; }
+.record-hero:has(.wave-bar:last-child[style*="Y(0.3"]), .record-hero:has(.wave-bar:last-child[style*="Y(0.4"]) { --level: 0.4; }
+.record-hero:has(.wave-bar:last-child[style*="Y(0.5"]), .record-hero:has(.wave-bar:last-child[style*="Y(0.6"]) { --level: 0.7; }
+.record-hero:has(.wave-bar:last-child[style*="Y(0.7"]), .record-hero:has(.wave-bar:last-child[style*="Y(0.8"]), .record-hero:has(.wave-bar:last-child[style*="Y(0.9"]), .record-hero:has(.wave-bar:last-child[style*="Y(1"]) { --level: 1; }
+.record-orbit, .speak-panel.is-recording .record-orbit { width: 224px; height: 224px; transform: translate(-50%, -50%) scale(calc(1 + var(--level) * 0.1)); transition: transform 0.15s ease-out; animation: breathe 3.2s ease-in-out infinite alternate; }
+.speak-panel.is-recording .record-orbit { animation-duration: 1.6s; }
+.waveform { inset: 45px -16px; height: auto; gap: 2px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
 .waveform .wave-bar { border-radius: 99px; transition: transform 0.09s linear; }
-.waveform::before { --ribbon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 170' preserveAspectRatio='none' fill='none' stroke='black'%3E%3Cpath d='M0 85 C40 85 50 67 90 67 S140 103 180 85 S230 67 270 67 S320 85 360 85'/%3E%3Cpath d='M0 85 C40 85 50 43 90 43 S140 127 180 85 S230 43 270 43 S320 85 360 85'/%3E%3Cpath d='M0 85 C40 85 50 19 90 19 S140 151 180 85 S230 19 270 19 S320 85 360 85'/%3E%3Cpath d='M0 85 C40 85 50 109 90 109 S140 61 180 85 S230 109 270 109 S320 85 360 85'/%3E%3Cpath d='M0 85 C40 85 50 133 90 133 S140 37 180 85 S230 133 270 133 S320 85 360 85'/%3E%3C/svg%3E"); content: ""; position: absolute; inset: -15px 0; background: var(--accent); opacity: calc(0.22 + var(--level) * 0.5); transform: scaleY(calc(0.35 + var(--level) * 0.85)); transition: transform 0.12s ease-out, opacity 0.12s ease-out; pointer-events: none; -webkit-mask: var(--ribbon) center / 100% 100% no-repeat; mask: var(--ribbon) center / 100% 100% no-repeat; }
-.record-btn { width: 142px; height: 142px; gap: 8px; font-size: 1rem; color: #fff; background: radial-gradient(circle at 40% 25%, #f59a8c, #e0594a 55%, #c23c30); border: 6px solid rgba(255, 255, 255, 0.45); box-shadow: 0 0 0 7px var(--accent-soft), 0 0 36px 12px var(--accent-glow); }
-.record-btn.is-recording::before { animation: none; }
+.waveform::before { --ribbon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 170' preserveAspectRatio='none' fill='none' stroke='black'%3E%3Cpath d='M0 85 C40 85 50 67 90 67 S140 103 180 85 S230 67 270 67 S320 85 360 85'/%3E%3Cpath d='M0 85 C40 85 50 43 90 43 S140 127 180 85 S230 43 270 43 S320 85 360 85'/%3E%3Cpath d='M0 85 C40 85 50 19 90 19 S140 151 180 85 S230 19 270 19 S320 85 360 85'/%3E%3Cpath d='M0 85 C40 85 50 109 90 109 S140 61 180 85 S230 109 270 109 S320 85 360 85'/%3E%3Cpath d='M0 85 C40 85 50 133 90 133 S140 37 180 85 S230 133 270 133 S320 85 360 85'/%3E%3C/svg%3E"); content: ""; position: absolute; inset: -15px 0; background: var(--accent); opacity: calc(0.4 + var(--level) * 0.25); transform: scaleY(calc(0.85 + var(--level) * 0.2)); transition: transform 0.15s ease-out, opacity 0.15s ease-out; animation: breathe 3.2s ease-in-out infinite alternate; pointer-events: none; -webkit-mask: var(--ribbon) center / 100% 100% no-repeat; mask: var(--ribbon) center / 100% 100% no-repeat; }
+.speak-panel.is-recording .waveform::before { animation-duration: 1.6s; }
+@keyframes breathe { from { scale: 0.96; } to { scale: 1.05; } }
+.record-btn { width: 138px; height: 138px; gap: 8px; font-size: 1rem; color: #fff; background: radial-gradient(circle at 40% 25%, #f59a8c, #e0594a 55%, #c23c30); border: 6px solid rgba(255, 255, 255, 0.45); box-shadow: 0 0 0 7px var(--accent-soft), 0 0 36px 12px var(--accent-glow); }
+.record-btn.is-recording::before { content: none; }
 .record-icon svg { width: 36px; height: 36px; }
 .record-label { max-width: 120px; }
 .record-btn.is-preparing .record-label { font-size: 0.8rem; }
 
+/* Small status line, tucked under the panel */
+.status-bar { margin: -14px 0 -4px; min-height: 18px; gap: 7px; flex-wrap: nowrap; white-space: nowrap; font-size: 0.72rem; }
+.status-bar[data-tone="error"] { white-space: normal; }
+.status-dot { transform: scale(0.7); }
+
 /* Upload, same height as the recorder */
-.upload-panel .dropzone { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; }
+.upload-panel .dropzone { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 14px; }
 .upload-panel .drop-desc { display: none; }
 .upload-panel .drop-title, .upload-panel .drop-formats { margin: 0; }
 
@@ -56,3 +59,7 @@
 .history-item-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .history-item-actions .chip-btn { justify-content: center; border-radius: 99px; }
 .app-footer { border-top: 1px solid var(--line); padding-top: 14px; text-align: center; font-size: 0.78rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .record-hero .record-orbit, .record-hero .waveform::before { animation: none; }
+}
