@@ -22,7 +22,8 @@
 .record-hero:has(.wave-bar:last-child[style*="Y(0.3"]), .record-hero:has(.wave-bar:last-child[style*="Y(0.4"]) { --level: 0.4; }
 .record-hero:has(.wave-bar:last-child[style*="Y(0.5"]), .record-hero:has(.wave-bar:last-child[style*="Y(0.6"]) { --level: 0.7; }
 .record-hero:has(.wave-bar:last-child[style*="Y(0.7"]), .record-hero:has(.wave-bar:last-child[style*="Y(0.8"]), .record-hero:has(.wave-bar:last-child[style*="Y(0.9"]), .record-hero:has(.wave-bar:last-child[style*="Y(1"]) { --level: 1; }
-.record-orbit, .speak-panel.is-recording .record-orbit { width: 180px; height: 180px; background: var(--accent-soft); opacity: 0.8; transform: translate(-50%, -50%) scale(calc(1 + var(--level) * 0.12)); transition: transform 0.15s ease-out; animation: breathe 3.2s ease-in-out infinite alternate; }
+/* Centered with margins, not translate, so scaling cannot push the halo off center */
+.record-orbit, .speak-panel.is-recording .record-orbit { left: 50%; top: 50%; width: 180px; height: 180px; margin: -90px 0 0 -90px; background: var(--accent-soft); opacity: 0.8; transform: scale(calc(1 + var(--level) * 0.12)); transition: transform 0.15s ease-out; animation: breathe 3.2s ease-in-out infinite alternate; }
 .speak-panel.is-recording .record-orbit { animation-duration: 1.6s; }
 .waveform { inset: 70px 0; height: auto; gap: 4px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); }
 .waveform .wave-bar { border-radius: 99px; transition: transform 0.09s linear; }
