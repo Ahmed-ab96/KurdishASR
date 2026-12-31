@@ -17,9 +17,8 @@
 .speak-panel:not([hidden]), .upload-panel:not([hidden]) { height: 250px; min-height: 250px; display: flex; flex-direction: column; justify-content: center; }
 .speak-panel { gap: 4px; }
 .speak-panel .hint { display: none; }
-/* Small timer, shown only while recording. Its space is kept so nothing jumps */
-.timer { font-size: 1.05rem; line-height: 22px; height: 22px; font-weight: 600; color: var(--accent); visibility: hidden; }
-.speak-panel.is-recording .timer { visibility: visible; }
+/* Small timer, always shown under the record button */
+.timer { order: 1; font-size: 1.05rem; line-height: 22px; height: 22px; font-weight: 600; color: var(--accent); }
 .record-hero { --level: 0; height: 214px; flex: none; isolation: isolate; }
 .record-hero:has(.wave-bar:last-child[style*="Y(0.3"]), .record-hero:has(.wave-bar:last-child[style*="Y(0.4"]) { --level: 0.4; }
 .record-hero:has(.wave-bar:last-child[style*="Y(0.5"]), .record-hero:has(.wave-bar:last-child[style*="Y(0.6"]) { --level: 0.7; }
