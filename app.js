@@ -1,4 +1,5 @@
 import { LANGUAGES, translate } from "./i18n.js";
+import { SPEECH_BY_KEY, SPEECH_LANGUAGES, SPEECH_MODELS } from "./languages.js";
 import {
   captureMicrophone,
   closeMicrophone,
@@ -7,10 +8,6 @@ import {
   microphoneErrorCode,
 } from "./engine/audio.js";
 
-const MODEL_URL =
-  "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/ku.tzf.gz";
-const MODEL_CACHE = "kstt-model-ku-v1";
-const MODEL_BYTES = 36787158;
 const STORE_THEME = "kstt-theme";
 const STORE_UI_LANG = "kstt-ui-lang";
 const STORE_SPEECH_LANG = "kstt-speech-lang";
@@ -30,9 +27,7 @@ const dom = {
   themeBtn: $("themeBtn"),
   themeIcon: $("themeIcon"),
   uiLangGroup: $("uiLangGroup"),
-  speechLangGroup: $("speechLangGroup"),
-  speechKurmanji: $("speechKurmanji"),
-  speechSorani: $("speechSorani"),
+  speechLangSelect: $("speechLangSelect"),
   modelCard: $("modelCard"),
   modelTitle: $("modelTitle"),
   modelBadge: $("modelBadge"),
@@ -123,18 +118,26 @@ function writeStore(key, value) {
   }
 }
 
-function validLang(value) {
+function validUiLang(value) {
   return value === "kurmanji" || value === "sorani" ? value : null;
+}
+
+function validSpeechLang(value) {
+  return SPEECH_BY_KEY.has(value) ? value : null;
+}
+
+function speechMeta(key) {
+  return SPEECH_BY_KEY.get(key) || SPEECH_BY_KEY.get("sorani");
 }
 
 // Default language is Sorani when nothing is saved.
 
-const savedUi = validLang(readStore(STORE_UI_LANG));
-const savedSpeech = validLang(readStore(STORE_SPEECH_LANG));
+const savedUi = validUiLang(readStore(STORE_UI_LANG));
+const savedSpeech = validSpeechLang(readStore(STORE_SPEECH_LANG));
 const fallbackLang = "sorani";
 
 const state = {
-  uiLang: savedUi || savedSpeech || fallbackLang,
+  uiLang: savedUi || validUiLang(savedSpeech) || fallbackLang,
   speechLang: savedSpeech || savedUi || fallbackLang,
   theme: THEMES.includes(readStore(STORE_THEME)) ? readStore(STORE_THEME) : "system",
   mode: "speak",
@@ -143,6 +146,8 @@ const state = {
   model: "checking",
   modelProgress: 0,
   modelError: "modelFailed",
+  modelCache: {},
+  activeModel: null,
   phase: "idle", // idle | preparing | recording | stopping
   status: { key: "statusEngineLoading", vars: null, tone: "active" },
   pendingRecord: null,
@@ -158,7 +163,10 @@ const state = {
 
 let worker = null;
 let pendingModel = null;
+let pendingInit = null;
+let initAssets = null;
 let modelPromise = null;
+let modelCacheScan = null;
 let fileSeq = 0;
 let toastTimer = null;
 let timerInterval = null;
@@ -392,7 +400,7 @@ function appendWords(parent, words, kind, leadingSpace) {
 
 function renderTranscript() {
   const el = dom.transcript;
-  const meta = LANGUAGES[state.speechLang];
+  const meta = speechMeta(state.speechLang);
   el.dir = meta.dir;
   el.lang = meta.htmlLang;
   el.contentEditable = state.editing ? "true" : "false";
@@ -545,7 +553,7 @@ function applyLanguage(options = {}) {
 }
 
 function setUiLanguage(lang) {
-  if (!validLang(lang) || state.uiLang === lang) return;
+  if (!validUiLang(lang) || state.uiLang === lang) return;
   if (state.editing) finishEditing(true);
   state.uiLang = lang;
   writeStore(STORE_UI_LANG, state.uiLang);
@@ -553,11 +561,45 @@ function setUiLanguage(lang) {
 }
 
 function setSpeechLanguage(lang) {
-  if (!validLang(lang) || state.speechLang === lang || isBusy()) return;
+  if (!validSpeechLang(lang) || state.speechLang === lang || isBusy()) return;
+  if (state.model === "downloading" || state.model === "loading") return;
   state.speechLang = lang;
   writeStore(STORE_SPEECH_LANG, state.speechLang);
   renderControls();
   renderTranscript();
+  switchModelForLanguage();
+}
+
+async function switchModelForLanguage() {
+  const modelId = speechMeta(state.speechLang).model;
+  if (state.activeModel === modelId) {
+    state.model = "ready";
+    renderAll();
+    refreshIdleStatus();
+    return;
+  }
+  if (modelCacheScan) await modelCacheScan.catch(() => {});
+  if (state.modelCache[modelId] === true) {
+    state.model = "cached";
+    renderAll();
+    refreshIdleStatus();
+    return;
+  }
+  state.model = "missing";
+  renderAll();
+  if (navigator.onLine === false) {
+    refreshIdleStatus();
+    return;
+  }
+  if (state.engine !== "ready") {
+    refreshIdleStatus();
+    return;
+  }
+  try {
+    await ensureModel();
+  } catch {
+    // ensureModel already updated the card and status message
+  }
 }
 
 // ---------- Toast / status ----------
@@ -642,6 +684,45 @@ function renderRecordPanel() {
   dom.speakHint.textContent = t("speakHint");
 }
 
+let speechOptionEls = null;
+
+function buildSpeechOptions() {
+  if (!dom.speechLangSelect) return;
+  dom.speechLangSelect.innerHTML = "";
+  speechOptionEls = new Map();
+  for (const language of SPEECH_LANGUAGES) {
+    const option = document.createElement("option");
+    option.value = language.key;
+    option.lang = language.htmlLang;
+    option.dir = language.dir;
+    dom.speechLangSelect.appendChild(option);
+    speechOptionEls.set(language.key, option);
+  }
+}
+
+function speechOptionText(language) {
+  const model = SPEECH_MODELS[language.model];
+  if (state.modelCache[language.model] === true) {
+    return `${language.label} · ${t("langOnDevice")}`;
+  }
+  const mb = Math.max(1, Math.round(model.bytes / 1e6));
+  return `${language.label} · ${t("langDownload", { mb })}`;
+}
+
+function renderSpeechOptions() {
+  if (!dom.speechLangSelect || !speechOptionEls) return;
+  for (const language of SPEECH_LANGUAGES) {
+    const option = speechOptionEls.get(language.key);
+    if (option) option.textContent = speechOptionText(language);
+  }
+  dom.speechLangSelect.value = state.speechLang;
+  dom.speechLangSelect.disabled =
+    state.engine !== "ready" ||
+    isBusy() ||
+    state.model === "downloading" ||
+    state.model === "loading";
+}
+
 function renderControls() {
   const busy = isBusy();
   const ready = state.engine === "ready";
@@ -649,11 +730,7 @@ function renderControls() {
   dom.uiLangGroup.querySelectorAll("[data-ui-lang]").forEach((btn) => {
     btn.setAttribute("aria-pressed", String(btn.dataset.uiLang === state.uiLang));
   });
-  dom.speechLangGroup.querySelectorAll("[data-speech-lang]").forEach((btn) => {
-    btn.setAttribute("aria-pressed", String(btn.dataset.speechLang === state.speechLang));
-    btn.disabled = busy;
-  });
-  dom.speechLangGroup.setAttribute("aria-label", t("speechLangAria"));
+  renderSpeechOptions();
   dom.uiLangGroup.setAttribute("aria-label", t("interfaceLangAria"));
 
   dom.modeToggleBtn.disabled = busy;
@@ -874,12 +951,10 @@ function onWorkerMessage(event) {
   if (m.type === "ready") {
     state.engine = "ready";
     state.engineError = null;
+    state.activeModel = null;
+    pendingInitResolve();
     renderAll();
-    if (state.model === "missing" && navigator.onLine === false) {
-      setStatus("modelNeedsNetwork", null, "error");
-    } else if (!isBusy()) {
-      setStatus("statusReady", null, "success");
-    }
+    refreshIdleStatus();
     return;
   }
 
@@ -893,6 +968,10 @@ function onWorkerMessage(event) {
   }
 
   if (m.type === "error") {
+    if (pendingInit) {
+      rejectInit(Object.assign(new Error(m.text || "engine error"), { code: "engine" }));
+      return;
+    }
     if (pendingModel && m.code === "model") {
       const pending = pendingModel;
       pendingModel = null;
@@ -969,6 +1048,10 @@ function onWorkerMessage(event) {
 }
 
 function onWorkerError(event) {
+  if (pendingInit) {
+    rejectInit(Object.assign(new Error(event.message || "worker error"), { code: "engine" }));
+    return;
+  }
   if (pendingModel) {
     const pending = pendingModel;
     pendingModel = null;
@@ -993,9 +1076,81 @@ function onWorkerError(event) {
   setStatus("genericError", null, "error");
 }
 
+function pendingInitResolve() {
+  if (!pendingInit) return;
+  const pending = pendingInit;
+  pendingInit = null;
+  pending.resolve();
+}
+
+function rejectInit(error) {
+  if (!pendingInit) return;
+  const pending = pendingInit;
+  pendingInit = null;
+  pending.reject(error);
+}
+
+function spawnWorker() {
+  return new Promise((resolve, reject) => {
+    if (!initAssets) {
+      reject(Object.assign(new Error("engine assets are missing"), { code: "engine" }));
+      return;
+    }
+    try {
+      worker = new Worker(WORKER_URL);
+      worker.onmessage = onWorkerMessage;
+      worker.onerror = onWorkerError;
+      worker.onmessageerror = onWorkerError;
+      pendingInit = { resolve, reject };
+      const wasm = initAssets.wasm.slice(0);
+      const vad = initAssets.vad.slice(0);
+      const message = { type: "init", wasm, vad, para: null };
+      const transfer = [wasm, vad];
+      if (initAssets.para) {
+        message.para = initAssets.para.slice(0);
+        transfer.push(message.para);
+      }
+      worker.postMessage(message, transfer);
+    } catch (err) {
+      pendingInit = null;
+      reject(Object.assign(err, { code: "engine" }));
+    }
+  });
+}
+
+function closeWorker() {
+  if (pendingModel) {
+    const pending = pendingModel;
+    pendingModel = null;
+    pending.reject(Object.assign(new Error("worker restarted"), { code: "engine" }));
+  }
+  rejectInit(Object.assign(new Error("worker restarted"), { code: "engine" }));
+  if (worker) {
+    worker.terminate();
+    worker = null;
+  }
+}
+
+function refreshIdleStatus() {
+  if (state.engine !== "ready") return;
+  if (modelPromise) return;
+  if (isBusy()) return;
+  if (state.model === "downloading" || state.model === "loading") return;
+  if (state.model === "error") {
+    setStatus(state.modelError, null, "error");
+    return;
+  }
+  if (state.model === "missing" && navigator.onLine === false) {
+    setStatus("modelNeedsNetwork", null, "error");
+    return;
+  }
+  setStatus("statusReady", null, "success");
+}
+
 async function initEngine() {
   state.engine = "loading";
   state.engineError = null;
+  state.activeModel = null;
   renderAll();
   setStatus("statusEngineLoading", null, "active");
 
@@ -1008,23 +1163,19 @@ async function initEngine() {
   }
 
   try {
-    worker = new Worker(WORKER_URL);
-    worker.onmessage = onWorkerMessage;
-    worker.onerror = onWorkerError;
-    worker.onmessageerror = onWorkerError;
-
-    const [wasm, vadGz, paraGz] = await Promise.all([
-      pickWasm(),
-      fetchVendor("silero_vad.onnx"),
-      fetchVendor("tinypar.tpar").catch(() => null),
-    ]);
-    const [vad, para] = await Promise.all([
-      gunzip(vadGz),
-      paraGz ? gunzip(paraGz).catch(() => null) : Promise.resolve(null),
-    ]);
-    const transfer = [wasm, vad];
-    if (para) transfer.push(para);
-    worker.postMessage({ type: "init", wasm, vad, para }, transfer);
+    if (!initAssets) {
+      const [wasm, vadGz, paraGz] = await Promise.all([
+        pickWasm(),
+        fetchVendor("silero_vad.onnx"),
+        fetchVendor("tinypar.tpar").catch(() => null),
+      ]);
+      const [vad, para] = await Promise.all([
+        gunzip(vadGz),
+        paraGz ? gunzip(paraGz).catch(() => null) : Promise.resolve(null),
+      ]);
+      initAssets = { wasm, vad, para };
+    }
+    await spawnWorker();
   } catch (err) {
     state.engine = "error";
     state.engineError = "statusEngineFailed";
@@ -1035,34 +1186,41 @@ async function initEngine() {
 
 // ---------- Model ----------
 
-async function checkModelCache() {
-  let cached = false;
+async function readModelCacheState() {
+  const present = {};
+  let names = [];
   try {
-    if ("caches" in window) {
-      const cache = await caches.open(MODEL_CACHE);
-      cached = Boolean(await cache.match(MODEL_URL));
-    }
+    if ("caches" in window) names = await caches.keys();
   } catch {
-    cached = false;
+    names = [];
   }
-  if (state.model === "checking") {
-    state.model = cached ? "cached" : "missing";
-    renderAll();
-    if (state.engine === "ready" && !isBusy()) {
-      if (state.model === "missing" && navigator.onLine === false) {
-        setStatus("modelNeedsNetwork", null, "error");
-      } else {
-        setStatus("statusReady", null, "success");
+  for (const [id, model] of Object.entries(SPEECH_MODELS)) {
+    let cached = false;
+    if (names.includes(model.cache)) {
+      try {
+        const cache = await caches.open(model.cache);
+        cached = Boolean(await cache.match(model.url));
+      } catch {
+        cached = false;
       }
     }
+    present[id] = cached;
   }
+  state.modelCache = present;
+  if (state.model === "checking") {
+    state.model = present[speechMeta(state.speechLang).model] ? "cached" : "missing";
+  }
+  renderAll();
+  refreshIdleStatus();
 }
 
-async function getCachedModelBuffer() {
+async function getCachedModelBuffer(model) {
   try {
     if (!("caches" in window)) return null;
-    const cache = await caches.open(MODEL_CACHE);
-    const hit = await cache.match(MODEL_URL);
+    const names = await caches.keys();
+    if (!names.includes(model.cache)) return null;
+    const cache = await caches.open(model.cache);
+    const hit = await cache.match(model.url);
     if (!hit) return null;
     return await hit.arrayBuffer();
   } catch {
@@ -1070,17 +1228,17 @@ async function getCachedModelBuffer() {
   }
 }
 
-async function downloadModelBuffer() {
+async function downloadModelBuffer(model) {
   let response;
   try {
-    response = await fetch(MODEL_URL, { mode: "cors", credentials: "omit" });
+    response = await fetch(model.url, { mode: "cors", credentials: "omit" });
   } catch (err) {
     throw Object.assign(new Error("model download failed"), { code: "download", cause: err });
   }
   if (!response.ok) {
     throw Object.assign(new Error(`model download failed: ${response.status}`), { code: "download" });
   }
-  const total = Number(response.headers.get("content-length")) || MODEL_BYTES;
+  const total = Number(response.headers.get("content-length")) || model.bytes;
   let buffer;
   if (response.body && response.body.getReader) {
     const reader = response.body.getReader();
@@ -1108,9 +1266,9 @@ async function downloadModelBuffer() {
   state.modelProgress = 1;
   try {
     if ("caches" in window) {
-      const cache = await caches.open(MODEL_CACHE);
+      const cache = await caches.open(model.cache);
       await cache.put(
-        MODEL_URL,
+        model.url,
         new Response(new Blob([buffer]), {
           headers: {
             "Content-Type": "application/gzip",
@@ -1118,6 +1276,7 @@ async function downloadModelBuffer() {
           },
         }),
       );
+      state.modelCache[model.id] = true;
     }
   } catch {
     // Cache storage may be full or blocked; transcription can still continue online.
@@ -1142,20 +1301,21 @@ function loadModelInWorker(buffer) {
 }
 
 function ensureModel() {
-  if (state.model === "ready") return Promise.resolve();
+  const modelId = speechMeta(state.speechLang).model;
+  if (state.model === "ready" && state.activeModel === modelId) return Promise.resolve();
   if (modelPromise) return modelPromise;
 
   modelPromise = (async () => {
+    const model = SPEECH_MODELS[modelId];
     try {
-      if (state.engine !== "ready") {
-        throw Object.assign(new Error("engine is not ready"), { code: "engine" });
-      }
       if (state.model === "error") state.model = "missing";
-      let gz = null;
-      if (state.model === "cached" || state.model === "missing") {
-        gz = await getCachedModelBuffer();
-      }
-      if (!gz) {
+      let gz = await getCachedModelBuffer(model);
+      if (gz) {
+        state.modelCache[modelId] = true;
+      } else {
+        if (state.engine !== "ready") {
+          throw Object.assign(new Error("engine is not ready"), { code: "engine" });
+        }
         if (navigator.onLine === false) {
           state.model = "missing";
           renderAll();
@@ -1164,34 +1324,46 @@ function ensureModel() {
         }
         state.model = "downloading";
         state.modelProgress = 0;
-        renderModelCard();
-        renderFileProgress();
+        renderAll();
         setStatus("modelDownloading", { percent: 0 }, "active");
-        gz = await downloadModelBuffer();
+        gz = await downloadModelBuffer(model);
+      }
+      if (state.engine !== "ready") {
+        throw Object.assign(new Error("engine is not ready"), { code: "engine" });
       }
       state.model = "loading";
       state.modelProgress = 1;
-      renderModelCard();
-      renderFileProgress();
+      renderAll();
       setStatus("modelLoading", null, "active");
+      if (state.activeModel !== null && state.activeModel !== modelId) {
+        closeWorker();
+        state.activeModel = null;
+        state.engine = "loading";
+        await spawnWorker();
+      }
       const raw = await gunzip(gz);
       await loadModelInWorker(raw);
+      state.activeModel = modelId;
       state.model = "ready";
       state.modelProgress = 1;
       renderAll();
       if (!isBusy()) setStatus("statusReady", null, "success");
     } catch (err) {
+      if (state.engine === "loading") {
+        state.engine = "error";
+        state.engineError = "statusEngineFailed";
+      }
       if (err && err.code === "offlineNoModel") throw err;
       if (err && (err.code === "download" || err.code === "load" || err.code === "engine")) {
         state.model = "error";
         state.modelError = err.code === "load" ? "modelLoadFailed" : "modelFailed";
-        renderModelCard();
+        renderAll();
         setStatus(state.modelError, null, "error");
         throw err;
       }
       state.model = "error";
       state.modelError = "modelFailed";
-      renderModelCard();
+      renderAll();
       setStatus("modelFailed", null, "error");
       throw err;
     } finally {
@@ -1346,7 +1518,7 @@ async function startRecordingFlow() {
 
     if (!worker) throw Object.assign(new Error("engine missing"), { code: "micUnsupported" });
     pending.baselineText = transcript.toText();
-    worker.postMessage({ type: "start", lang: LANGUAGES[state.speechLang].code });
+    worker.postMessage({ type: "start", lang: speechMeta(state.speechLang).code });
     transcript.newParagraph();
     renderTranscript();
 
@@ -1374,7 +1546,7 @@ async function startRecordingFlow() {
         key = err.code;
       } else if (err && err.code === "offlineNoModel") {
         key = "modelNeedsNetwork";
-      } else if (err && (err.code === "download" || err.code === "load")) {
+      } else if (err && (err.code === "download" || err.code === "load" || err.code === "engine")) {
         key = null; // ensureModel already set the message
       } else if (err && err.name) {
         key = microphoneErrorCode(err);
@@ -1514,7 +1686,7 @@ async function transcribeFileFlow(file) {
         type: "file",
         id: job.id,
         pcm,
-        lang: LANGUAGES[state.speechLang].code,
+        lang: speechMeta(state.speechLang).code,
         startedAt: job.startedAt,
       },
       [pcm.buffer],
@@ -1773,7 +1945,7 @@ function loadHistoryItems() {
       .map((item) => ({
         id: item.id,
         ts: item.ts,
-        lang: validLang(item.lang) || "kurmanji",
+        lang: validSpeechLang(item.lang) || "kurmanji",
         text: item.text.trim(),
       }))
       .slice(0, MAX_HISTORY);
@@ -1837,7 +2009,7 @@ function renderHistory() {
 
   const fragment = document.createDocumentFragment();
   for (const item of items) {
-    const lang = LANGUAGES[item.lang] || LANGUAGES.kurmanji;
+    const lang = speechMeta(item.lang);
     const li = document.createElement("li");
     li.className = "history-item";
 
@@ -1916,7 +2088,7 @@ function renderHistory() {
 function addHistoryEntry(text, lang = state.speechLang) {
   const clean = String(text || "").trim();
   if (!clean || !state.historyEnabled || !state.historyAvailable) return false;
-  const normalizedLang = validLang(lang) || state.speechLang;
+  const normalizedLang = validSpeechLang(lang) || state.speechLang;
   const last = state.historyItems[0];
   if (last && last.text === clean && last.lang === normalizedLang) return false;
   const entry = {
@@ -1989,6 +2161,7 @@ function openHistoryEntry(id) {
   state.followTranscript = true;
   renderControls();
   renderTranscript();
+  switchModelForLanguage();
   showToast(t("historyLoaded"));
   if (dom.transcript && dom.transcript.scrollIntoView) {
     const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2013,9 +2186,8 @@ function wireEvents() {
     if (btn) setUiLanguage(btn.dataset.uiLang);
   });
 
-  dom.speechLangGroup.addEventListener("click", (event) => {
-    const btn = event.target.closest("[data-speech-lang]");
-    if (btn) setSpeechLanguage(btn.dataset.speechLang);
+  dom.speechLangSelect.addEventListener("change", () => {
+    setSpeechLanguage(dom.speechLangSelect.value);
   });
 
   dom.modeToggleBtn.addEventListener("click", () => {
@@ -2138,20 +2310,13 @@ function wireEvents() {
 
   window.addEventListener("online", () => {
     renderStatus();
-    renderModelCard();
-    if (state.engine === "ready" && !isBusy() && state.model === "missing") {
-      setStatus("statusReady", null, "success");
-    }
-    if (state.engine === "ready" && !isBusy() && state.model === "error") {
-      setStatus(state.modelError, null, "error");
-    }
+    renderAll();
+    refreshIdleStatus();
   });
   window.addEventListener("offline", () => {
     renderStatus();
-    renderModelCard();
-    if (state.engine === "ready" && !isBusy() && state.model === "missing") {
-      setStatus("modelNeedsNetwork", null, "error");
-    }
+    renderAll();
+    refreshIdleStatus();
   });
 
   if (window.matchMedia) {
@@ -2194,13 +2359,14 @@ function boot() {
   buildWaveform();
   resetWaveform();
   resetTimer();
+  buildSpeechOptions();
   wireEvents();
   state.historyAvailable = historyStorageAvailable();
   state.historyItems = state.historyAvailable ? loadHistoryItems() : [];
   applyLanguage({ save: true });
   setStatus("statusEngineLoading", null, "active");
   registerServiceWorker();
-  checkModelCache();
+  modelCacheScan = readModelCacheState();
   initEngine();
 }
 

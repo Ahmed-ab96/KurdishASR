@@ -122,14 +122,10 @@
     </p>
 
     <section class="control-card">
-      <div class="segmented speech-lang" id="speechLangGroup" role="group" aria-label="Zimanê axaftinê hilbijêre" data-i18n-aria-label="speechLangAria">
-        <button type="button" id="speechKurmanji" data-speech-lang="kurmanji" aria-pressed="false" aria-label="Kurmancî" title="Kurmancî">
-          <span class="lang-name">Kurmancî</span>
-        </button>
-        <button type="button" id="speechSorani" data-speech-lang="sorani" aria-pressed="true" aria-label="کوردیی ناوەندی" title="کوردیی ناوەندی">
-          <span class="lang-name" lang="ckb" dir="rtl">سۆرانی</span>
-        </button>
-      </div>
+      <label class="speech-lang">
+        <span class="speech-lang-label" data-i18n="speechLanguage">Zimanê axaftinê</span>
+        <select id="speechLangSelect" class="speech-lang-select" aria-label="Zimanê axaftinê hilbijêre" data-i18n-aria-label="speechLangAria"></select>
+      </label>
       <button type="button" class="mode-switch" id="modeToggleBtn">
         <span class="mode-switch-icon" id="modeSwitchIcon" aria-hidden="true"></span>
         <span id="modeSwitchLabel"></span>
