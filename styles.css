@@ -2002,6 +2002,20 @@ mark.find-match.is-active {
   font-size: 0.76rem;
 }
 
+.history-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.history-sort-btn {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+}
+
 .history-filter-chip[aria-pressed="true"],
 .history-filter-chip[aria-pressed="true"]:hover:not(:disabled) {
   background: var(--ink);

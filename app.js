@@ -17,6 +17,7 @@ const STORE_HISTORY_ENABLED = "kstt-history-enabled";
 const STORE_TEXT_SIZE = "kstt-text-size";
 const STORE_AUTO_STOP = "kstt-auto-stop";
 const STORE_SPEECH_RATE = "kstt-speech-rate";
+const STORE_HISTORY_SORT = "kstt-history-sort";
 const STORE_DRAFT = "kstt-draft-v1";
 const HISTORY_KEY = "kstt-history-v1";
 const MAX_HISTORY = 50;
@@ -164,6 +165,9 @@ const dom = {
   historySearchWrap: $("historySearchWrap"),
   historySearchClear: $("historySearchClear"),
   historyFilters: $("historyFilters"),
+  historyTools: $("historyTools"),
+  historySortBtn: $("historySortBtn"),
+  historySortLabel: $("historySortLabel"),
   historyDownloadAllBtn: $("historyDownloadAllBtn"),
   historyDownloadDocBtn: $("historyDownloadDocBtn"),
   historyBackupBtn: $("historyBackupBtn"),
@@ -306,6 +310,7 @@ const state = {
   speechRate: SPEECH_RATES.includes(Number(readStore(STORE_SPEECH_RATE)))
     ? Number(readStore(STORE_SPEECH_RATE))
     : 1,
+  historySort: readStore(STORE_HISTORY_SORT) === "oldest" ? "oldest" : "newest",
   phase: "idle", // idle | preparing | recording | stopping
   status: { key: "statusEngineLoading", vars: null, tone: "active" },
   pendingRecord: null,
@@ -4592,6 +4597,25 @@ function formatHistoryTime(ts) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+function renderHistorySortButton() {
+  if (!dom.historySortBtn) return;
+  const oldest = state.historySort === "oldest";
+  const order = t(oldest ? "historySortOldest" : "historySortNewest");
+  const aria = t("historySortAria", { order });
+  dom.historySortBtn.setAttribute("aria-label", aria);
+  dom.historySortBtn.title = aria;
+  dom.historySortBtn.setAttribute("aria-pressed", String(oldest));
+  if (dom.historySortLabel) dom.historySortLabel.textContent = order;
+}
+
+function toggleHistorySort() {
+  state.historySort = state.historySort === "oldest" ? "newest" : "oldest";
+  writeStore(STORE_HISTORY_SORT, state.historySort);
+  renderHistory();
+  const order = t(state.historySort === "oldest" ? "historySortOldest" : "historySortNewest");
+  showToast(t("historySortChanged", { order }));
+}
+
 function renderHistory() {
   if (!dom.historyList || !dom.historyToggle) return;
   const available = state.historyAvailable;
@@ -4607,6 +4631,8 @@ function renderHistory() {
   if (dom.historySearch.value !== state.historyQuery) dom.historySearch.value = state.historyQuery;
   dom.historyFilters.hidden = !showSearch;
   dom.historyFilters.innerHTML = "";
+  if (dom.historyTools) dom.historyTools.hidden = !showSearch;
+  renderHistorySortButton();
   dom.historyToggle.checked = available && state.historyEnabled;
   dom.historyToggle.disabled = !available;
   dom.historyClearAllBtn.hidden = !available || items.length === 0;
@@ -4633,9 +4659,18 @@ function renderHistory() {
     dom.historyNote.textContent = t("historyOffWithItems");
   }
   const presentLangs = [];
+  const oldestFirst = state.historySort === "oldest";
+  const sortedItems = items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => {
+      const diff = (a.item.ts || 0) - (b.item.ts || 0);
+      if (diff !== 0) return oldestFirst ? diff : -diff;
+      return oldestFirst ? a.index - b.index : b.index - a.index;
+    })
+    .map((entry) => entry.item);
   const orderedItems = [
-    ...items.filter((item) => item.pinned === true),
-    ...items.filter((item) => item.pinned !== true),
+    ...sortedItems.filter((item) => item.pinned === true),
+    ...sortedItems.filter((item) => item.pinned !== true),
   ];
   for (const item of orderedItems) {
     if (!presentLangs.includes(item.lang)) presentLangs.push(item.lang);
@@ -5326,6 +5361,7 @@ function wireEvents() {
     state.historyLangFilter = btn.dataset.historyFilter || null;
     renderHistory();
   });
+  dom.historySortBtn.addEventListener("click", toggleHistorySort);
   dom.autoLangToggle.addEventListener("change", () => {
     setAutoLanguageEnabled(dom.autoLangToggle.checked);
   });
