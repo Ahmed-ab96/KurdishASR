@@ -384,6 +384,19 @@
     </div>
   </dialog>
 
+  <dialog class="dialog" id="historyTitleDialog" aria-labelledby="historyTitleDialogTitle">
+    <div class="dialog-body">
+      <h2 id="historyTitleDialogTitle" data-i18n="historyTitleDialogTitle">Title this entry</h2>
+      <p data-i18n="historyTitleDialogBody">A short title shown above this entry's text.</p>
+      <input type="text" class="dialog-input" id="historyTitleInput" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Title" aria-label="Entry title" data-i18n-placeholder="historyTitlePlaceholder" data-i18n-aria-label="historyTitleInputAria">
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="historyTitleClearBtn" data-i18n="historyTitleClear">Clear title</button>
+        <button type="button" class="btn btn-ghost" id="historyTitleCancelBtn" data-i18n="clearCancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="historyTitleSaveBtn" data-i18n="historyTitleSave">Save</button>
+      </div>
+    </div>
+  </dialog>
+
   <noscript>This app needs JavaScript to transcribe speech.</noscript>
   <script type="module" src="./app.js"></script>
 </body>

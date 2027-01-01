@@ -163,6 +163,11 @@ const dom = {
   historyList: $("historyList"),
   historyEmpty: $("historyEmpty"),
   historyClearDialog: $("historyClearDialog"),
+  historyTitleDialog: $("historyTitleDialog"),
+  historyTitleInput: $("historyTitleInput"),
+  historyTitleClearBtn: $("historyTitleClearBtn"),
+  historyTitleCancelBtn: $("historyTitleCancelBtn"),
+  historyTitleSaveBtn: $("historyTitleSaveBtn"),
   historyClearCancelBtn: $("historyClearCancelBtn"),
   historyClearConfirmBtn: $("historyClearConfirmBtn"),
   attributionLink: $("attributionLink"),
@@ -183,6 +188,7 @@ const ICONS = {
   historyDelete: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>`,
   historyAudioShare: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M17 12V5"/><path d="m14.5 7.5 2.5-2.5 2.5 2.5"/></svg>`,
   pushpin: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5Z"/><path d="M12 14v6"/></svg>`,
+  tag: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 11V5a1 1 0 0 1 1-1h6l9 9-7 7-9-9Z"/><circle cx="8.5" cy="8.5" r="1.2"/></svg>`,
   audioRemove: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="m16 9 5 5"/><path d="m21 9-5 5"/></svg>`,
   speaker: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>`,
   edit: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m13.5 6.5 3 3"/></svg>`,
@@ -315,6 +321,7 @@ let modelPromise = null;
 let modelCacheScan = null;
 let pendingModelDelete = null;
 let pendingImportFile = null;
+let pendingHistoryTitleId = null;
 let lidPromise = null;
 let pendingLidLoad = null;
 let pendingDetect = null;
@@ -4330,6 +4337,10 @@ function loadHistoryItems() {
             ? item.audioDuration
             : null,
         pinned: item.pinned === true,
+        title:
+          typeof item.title === "string" && item.title.trim()
+            ? item.title.trim().slice(0, 80)
+            : undefined,
         text: item.text.trim(),
       }))
       .slice(0, MAX_HISTORY);
@@ -4459,6 +4470,14 @@ function renderHistory() {
 
     const head = document.createElement("div");
     head.className = "history-item-head";
+    if (item.title) {
+      head.classList.add("has-title");
+      const title = document.createElement("p");
+      title.className = "history-item-title";
+      title.dir = "auto";
+      title.textContent = item.title;
+      head.appendChild(title);
+    }
     const meta = document.createElement("div");
     meta.className = "history-meta";
     if (item.pinned === true) {
@@ -4624,6 +4643,22 @@ function renderHistory() {
     pinBtn.append(pinIcon, pinText);
     actions.appendChild(pinBtn);
 
+    const titleBtn = document.createElement("button");
+    titleBtn.type = "button";
+    titleBtn.className = "chip-btn";
+    titleBtn.dataset.historyAction = "title";
+    titleBtn.dataset.historyId = item.id;
+    const titleLabel = t(item.title ? "historyTitleEditAria" : "historyTitleAria");
+    titleBtn.setAttribute("aria-label", titleLabel);
+    titleBtn.title = titleLabel;
+    const titleBtnIcon = document.createElement("span");
+    titleBtnIcon.setAttribute("aria-hidden", "true");
+    titleBtnIcon.innerHTML = ICONS.tag;
+    const titleBtnText = document.createElement("span");
+    titleBtnText.textContent = t(item.title ? "historyTitleEdit" : "historyTitleSet");
+    titleBtn.append(titleBtnIcon, titleBtnText);
+    actions.appendChild(titleBtn);
+
     const openBtn = document.createElement("button");
     openBtn.type = "button";
     openBtn.className = "chip-btn";
@@ -4726,6 +4761,60 @@ function setHistoryEnabled(enabled) {
     if (text) addHistoryEntry(text, state.speechLang);
   }
   renderHistory();
+}
+
+function applyHistoryTitle(id, value) {
+  const item = state.historyItems.find((entry) => entry.id === id);
+  if (!item) return;
+  const title = String(value || "").trim().slice(0, 80);
+  const hadTitle = Boolean(item.title);
+  if (!title) {
+    if (!hadTitle) {
+      pendingHistoryTitleId = null;
+      if (dom.historyTitleDialog && dom.historyTitleDialog.open) dom.historyTitleDialog.close();
+      return;
+    }
+    delete item.title;
+  } else {
+    if (item.title === title) {
+      pendingHistoryTitleId = null;
+      if (dom.historyTitleDialog && dom.historyTitleDialog.open) dom.historyTitleDialog.close();
+      return;
+    }
+    item.title = title;
+  }
+  const saved = persistHistory();
+  pendingHistoryTitleId = null;
+  if (dom.historyTitleDialog && dom.historyTitleDialog.open) dom.historyTitleDialog.close();
+  renderHistory();
+  if (!saved) {
+    showToast(t("historySaveFailed"), true);
+    return;
+  }
+  showToast(t(title ? "historyTitleSaved" : "historyTitleCleared"));
+}
+
+function openHistoryTitleDialog(id) {
+  if (!state.historyAvailable) return;
+  const item = state.historyItems.find((entry) => entry.id === id);
+  if (!item) return;
+  pendingHistoryTitleId = id;
+  if (dom.historyTitleDialog && typeof dom.historyTitleDialog.showModal === "function") {
+    if (dom.historyTitleInput) dom.historyTitleInput.value = item.title || "";
+    if (dom.historyTitleClearBtn) dom.historyTitleClearBtn.hidden = !item.title;
+    dom.historyTitleDialog.showModal();
+    if (dom.historyTitleInput) {
+      dom.historyTitleInput.focus();
+      dom.historyTitleInput.select();
+    }
+    return;
+  }
+  const value = window.prompt(t("historyTitlePrompt"), item.title || "");
+  if (value === null) {
+    pendingHistoryTitleId = null;
+    return;
+  }
+  applyHistoryTitle(id, value);
 }
 
 function toggleHistoryPinned(id) {
@@ -5001,12 +5090,40 @@ function wireEvents() {
     else if (btn.dataset.historyAction === "speak") toggleHistoryEntrySpeech(id);
     else if (btn.dataset.historyAction === "speak-stop") stopHistoryEntrySpeech(id);
     else if (btn.dataset.historyAction === "pin") toggleHistoryPinned(id);
+    else if (btn.dataset.historyAction === "title") openHistoryTitleDialog(id);
     else if (btn.dataset.historyAction === "copy") copyHistoryEntry(id);
     else if (btn.dataset.historyAction === "share") shareHistoryEntry(id);
     else if (btn.dataset.historyAction === "delete") deleteHistoryEntry(id);
   });
   dom.historyDownloadAllBtn.addEventListener("click", downloadHistoryAll);
   dom.historyDownloadDocBtn.addEventListener("click", downloadHistoryDoc);
+  dom.historyTitleCancelBtn.addEventListener("click", () => {
+    pendingHistoryTitleId = null;
+    dom.historyTitleDialog.close();
+  });
+  dom.historyTitleSaveBtn.addEventListener("click", () => {
+    const id = pendingHistoryTitleId;
+    if (!id) return;
+    applyHistoryTitle(id, dom.historyTitleInput.value);
+  });
+  dom.historyTitleClearBtn.addEventListener("click", () => {
+    const id = pendingHistoryTitleId;
+    if (!id) return;
+    applyHistoryTitle(id, "");
+  });
+  dom.historyTitleInput.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    const id = pendingHistoryTitleId;
+    if (!id) return;
+    applyHistoryTitle(id, dom.historyTitleInput.value);
+  });
+  dom.historyTitleDialog.addEventListener("click", (event) => {
+    if (event.target === dom.historyTitleDialog) {
+      pendingHistoryTitleId = null;
+      dom.historyTitleDialog.close();
+    }
+  });
   dom.historyClearAllBtn.addEventListener("click", () => {
     if (!state.historyItems.length) return;
     if (dom.historyClearDialog && typeof dom.historyClearDialog.showModal === "function") {
@@ -5103,6 +5220,13 @@ function wireEvents() {
     dom.importDialog.addEventListener("cancel", (event) => {
       event.preventDefault();
       dom.importDialog.close();
+    });
+  }
+  if (dom.historyTitleDialog) {
+    dom.historyTitleDialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      pendingHistoryTitleId = null;
+      dom.historyTitleDialog.close();
     });
   }
 }

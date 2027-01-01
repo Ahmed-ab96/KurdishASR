@@ -2130,6 +2130,24 @@ mark.find-match.is-active {
   gap: 8px;
 }
 
+.history-item-head.has-title {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.history-item-title {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 0.98rem;
+  font-weight: 750;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .history-meta {
   display: flex;
   flex-wrap: wrap;
@@ -2349,6 +2367,21 @@ mark.find-match.is-active {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 18px;
+}
+
+.dialog-input {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+  appearance: none;
+  -webkit-appearance: none;
 }
 
 /* Animations */
