@@ -3956,7 +3956,11 @@ function downloadHistoryAll() {
   if (!state.historyAvailable || !state.historyItems.length || isBusy()) return;
   try {
     const text = state.historyItems
-      .map((item) => `${formatHistoryTime(item.ts)} · ${speechMeta(item.lang).label}\n${item.text}`)
+      .map((item) => {
+        const heading = `${formatHistoryTime(item.ts)} · ${speechMeta(item.lang).label}`;
+        const titleLine = item.title ? `${item.title}\n` : "";
+        return `${titleLine}${heading}\n${item.text}`;
+      })
       .join("\n\n");
     downloadFile(
       text,
@@ -3982,7 +3986,10 @@ function buildHistoryDocHtml() {
         .filter(Boolean)
         .map((part) => `<p>${escapeHtmlText(part)}</p>`)
         .join("");
-      return `<div class="entry" dir="${lang.dir}" lang="${lang.htmlLang}"><h2 dir="auto">${escapeHtmlText(heading)}</h2>${paragraphs}</div>`;
+      const titleHtml = item.title
+        ? `<h1 class="title" dir="auto">${escapeHtmlText(item.title)}</h1>`
+        : "";
+      return `<div class="entry" dir="${lang.dir}" lang="${lang.htmlLang}">${titleHtml}<h2 dir="auto">${escapeHtmlText(heading)}</h2>${paragraphs}</div>`;
     })
     .join("");
   return (
@@ -3996,6 +4003,7 @@ function buildHistoryDocHtml() {
 <style>
 body { font-family: "Segoe UI", Arial, sans-serif; font-size: 12pt; line-height: 1.6; }
 p { margin: 0 0 10pt; }
+.title { font-size: 14pt; font-weight: 700; margin: 0 0 4pt; }
 h2 { font-size: 10pt; color: #666666; font-weight: 600; margin: 0 0 6pt; }
 .entry { margin: 0 0 18pt; }
 </style>
