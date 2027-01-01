@@ -132,6 +132,7 @@ const dom = {
   historySearch: $("historySearch"),
   historySearchWrap: $("historySearchWrap"),
   historySearchClear: $("historySearchClear"),
+  historyFilters: $("historyFilters"),
   historyDownloadAllBtn: $("historyDownloadAllBtn"),
   historyClearAllBtn: $("historyClearAllBtn"),
   historyNote: $("historyNote"),
@@ -263,6 +264,7 @@ const state = {
   historyEnabled: readStore(STORE_HISTORY_ENABLED) === "1",
   historyItems: [],
   historyQuery: "",
+  historyLangFilter: null,
   editing: false,
   editBaseline: "",
 };
@@ -3402,12 +3404,17 @@ function renderHistory() {
   if (!dom.historyList || !dom.historyToggle) return;
   const available = state.historyAvailable;
   const items = state.historyItems;
-  if (!items.length) state.historyQuery = "";
+  if (!items.length) {
+    state.historyQuery = "";
+    state.historyLangFilter = null;
+  }
   const showSearch = available && items.length > 0;
   dom.historySearchWrap.hidden = !showSearch;
   dom.historySearchClear.hidden = state.historyQuery.length === 0;
   dom.historySearchWrap.classList.toggle("has-query", state.historyQuery.length > 0);
   if (dom.historySearch.value !== state.historyQuery) dom.historySearch.value = state.historyQuery;
+  dom.historyFilters.hidden = !showSearch;
+  dom.historyFilters.innerHTML = "";
   dom.historyToggle.checked = available && state.historyEnabled;
   dom.historyToggle.disabled = !available;
   dom.historyClearAllBtn.hidden = !available || items.length === 0;
@@ -3433,10 +3440,43 @@ function renderHistory() {
     dom.historyNote.dataset.tone = "warn";
     dom.historyNote.textContent = t("historyOffWithItems");
   }
+  const presentLangs = [];
+  for (const item of items) {
+    if (!presentLangs.includes(item.lang)) presentLangs.push(item.lang);
+  }
+  if (state.historyLangFilter && !presentLangs.includes(state.historyLangFilter)) {
+    state.historyLangFilter = null;
+  }
+  const allChip = document.createElement("button");
+  allChip.type = "button";
+  allChip.className = "chip-btn history-filter-chip";
+  allChip.dataset.historyFilter = "";
+  allChip.setAttribute("aria-pressed", String(state.historyLangFilter === null));
+  allChip.setAttribute("aria-label", t("historyFilterAllAria"));
+  allChip.textContent = t("historyFilterAll");
+  dom.historyFilters.appendChild(allChip);
+  for (const key of presentLangs) {
+    const meta = speechMeta(key);
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip-btn history-filter-chip";
+    chip.dataset.historyFilter = key;
+    chip.setAttribute("aria-pressed", String(state.historyLangFilter === key));
+    chip.setAttribute("aria-label", t("historyFilterLangAria", { lang: meta.label }));
+    const name = document.createElement("span");
+    name.textContent = meta.label;
+    name.lang = meta.htmlLang;
+    name.dir = meta.dir;
+    chip.appendChild(name);
+    dom.historyFilters.appendChild(chip);
+  }
   const query = state.historyQuery.trim().toLowerCase();
-  const visible = query
-    ? items.filter((item) => item.text.toLowerCase().includes(query))
+  const filtered = state.historyLangFilter
+    ? items.filter((item) => item.lang === state.historyLangFilter)
     : items;
+  const visible = query
+    ? filtered.filter((item) => item.text.toLowerCase().includes(query))
+    : filtered;
   if (!visible.length) {
     dom.historyList.hidden = true;
     dom.historyEmpty.hidden = false;
@@ -3824,6 +3864,12 @@ function wireEvents() {
     dom.historySearch.value = "";
     renderHistory();
     dom.historySearch.focus();
+  });
+  dom.historyFilters.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-history-filter]");
+    if (!btn) return;
+    state.historyLangFilter = btn.dataset.historyFilter || null;
+    renderHistory();
   });
   dom.autoLangToggle.addEventListener("change", () => {
     setAutoLanguageEnabled(dom.autoLangToggle.checked);

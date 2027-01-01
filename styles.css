@@ -1772,6 +1772,25 @@ progress:not([value])::-webkit-progress-value {
   stroke-linecap: round;
 }
 
+.history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.history-filter-chip {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+}
+
+.history-filter-chip[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
+}
+
 .history-search::placeholder {
   color: var(--faint);
 }
