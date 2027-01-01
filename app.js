@@ -147,6 +147,7 @@ const dom = {
   downloadBtn: $("downloadBtn"),
   downloadSrtBtn: $("downloadSrtBtn"),
   downloadDocBtn: $("downloadDocBtn"),
+  printBtn: $("printBtn"),
   shareBtn: $("shareBtn"),
   readAloudBtn: $("readAloudBtn"),
   readAloudIcon: $("readAloudIcon"),
@@ -1394,12 +1395,16 @@ function renderActions() {
   dom.downloadBtn.disabled = blocked || !hasText;
   dom.downloadSrtBtn.disabled = blocked || !hasText;
   dom.downloadDocBtn.disabled = blocked || !hasText;
+  dom.printBtn.hidden = typeof window.print !== "function";
+  dom.printBtn.disabled = blocked || !hasText;
   dom.shareBtn.disabled = blocked || !hasText;
   dom.clearBtn.disabled = blocked || !hasText;
   dom.copyBtn.setAttribute("aria-label", t("copyAria"));
   dom.downloadBtn.setAttribute("aria-label", t("downloadAria"));
   dom.downloadSrtBtn.setAttribute("aria-label", t("downloadSrtAria"));
   dom.downloadDocBtn.setAttribute("aria-label", t("downloadDocAria"));
+  dom.printBtn.setAttribute("aria-label", t("printAria"));
+  dom.printBtn.title = t("printAria");
   dom.shareBtn.setAttribute("aria-label", t("shareAria"));
   dom.importBtn.disabled = blocked;
   dom.importBtn.setAttribute("aria-label", t("importAria"));
@@ -3852,6 +3857,16 @@ function downloadDoc() {
   }
 }
 
+function printTranscript() {
+  if (isBusy() || !transcript.hasText()) return;
+  if (typeof window.print !== "function") return;
+  try {
+    window.print();
+  } catch {
+    showToast(t("printFailed"), true);
+  }
+}
+
 // ---------- Read aloud ----------
 
 const SPEECH_STATE_LABELS = {
@@ -5449,6 +5464,7 @@ function wireEvents() {
   dom.downloadBtn.addEventListener("click", downloadTranscript);
   dom.downloadSrtBtn.addEventListener("click", downloadSubtitles);
   dom.downloadDocBtn.addEventListener("click", downloadDoc);
+  dom.printBtn.addEventListener("click", printTranscript);
   dom.shareBtn.addEventListener("click", shareTranscript);
   dom.readAloudBtn.addEventListener("click", toggleSpeech);
   dom.readAloudStopBtn.addEventListener("click", stopSpeech);

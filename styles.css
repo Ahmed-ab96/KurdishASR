@@ -2265,6 +2265,88 @@ mark.find-match.is-active {
   stroke-linejoin: round;
 }
 
+/* Print: only the transcript */
+
+@media print {
+  @page {
+    margin: 16mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .page-wash,
+  .app-header,
+  .model-card,
+  .models-card,
+  .speak-panel,
+  .playback,
+  .upload-panel,
+  .status-bar,
+  .control-card,
+  .auto-lang-toggle,
+  .auto-stop-row,
+  .history-card,
+  .app-footer,
+  .toast,
+  dialog,
+  #playbackAudio,
+  .transcript-head,
+  .find-bar,
+  .draft-notice,
+  .transcript-count {
+    display: none !important;
+  }
+
+  .app-main {
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+  }
+
+  .transcript-card {
+    background: #ffffff !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+  }
+
+  .transcript {
+    display: block !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 12pt !important;
+    line-height: 1.7 !important;
+  }
+
+  .transcript p,
+  .transcript .word-seek,
+  .transcript .live-text,
+  .transcript .live-tail,
+  .transcript mark.find-match {
+    background: transparent !important;
+    color: #000000 !important;
+  }
+}
+
 .history-list {
   display: flex;
   flex-direction: column;
