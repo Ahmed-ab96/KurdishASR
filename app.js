@@ -67,6 +67,11 @@ const dom = {
   modeSwitchIcon: $("modeSwitchIcon"),
   modeSwitchLabel: $("modeSwitchLabel"),
   speakPanel: $("speakPanel"),
+  playback: $("playback"),
+  playbackBtn: $("playbackBtn"),
+  playbackIcon: $("playbackIcon"),
+  playbackProgress: $("playbackProgress"),
+  playbackAudio: $("playbackAudio"),
   uploadPanel: $("uploadPanel"),
   waveform: $("waveform"),
   recordBtn: $("recordBtn"),
@@ -123,6 +128,8 @@ const ICONS = {
   historyCopy: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 16V6a2 2 0 0 1 2-2h8"/></svg>`,
   historyDelete: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>`,
   edit: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m13.5 6.5 3 3"/></svg>`,
+  play: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10-6.5-10-6.5Z"/></svg>`,
+  pause: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14"/><path d="M16 5v14"/></svg>`,
 };
 
 const THEME_LABEL_KEYS = {
@@ -206,6 +213,7 @@ let pendingLidLoad = null;
 let pendingDetect = null;
 let detectSeq = 0;
 let recordSeq = 0;
+let playbackUrl = null;
 let fileSeq = 0;
 let toastTimer = null;
 let timerInterval = null;
@@ -705,6 +713,93 @@ function renderMode() {
   dom.modeSwitchLabel.textContent = label;
   dom.modeToggleBtn.setAttribute("aria-label", label);
   dom.modeToggleBtn.title = label;
+  renderPlayback();
+}
+
+function renderPlayback() {
+  if (!dom.playback) return;
+  const audio = dom.playbackAudio;
+  const playing = audio && !audio.paused && !audio.ended && playbackUrl !== null;
+  dom.playback.hidden = !playbackUrl || state.mode !== "speak";
+  if (!playbackUrl) return;
+  dom.playbackIcon.innerHTML = playing ? ICONS.pause : ICONS.play;
+  const label = t(playing ? "playbackPauseAria" : "playbackPlayAria");
+  dom.playbackBtn.setAttribute("aria-label", label);
+  dom.playbackBtn.title = label;
+  dom.playbackBtn.setAttribute("aria-pressed", String(playing));
+  dom.playbackProgress.setAttribute("aria-label", t("playbackProgressAria"));
+  const duration = audio ? audio.duration : NaN;
+  const ratio = Number.isFinite(duration) && duration > 0 ? audio.currentTime / duration : 0;
+  dom.playbackProgress.value = clamp(ratio, 0, 1);
+}
+
+function buildWavBlob(chunks) {
+  const frames = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+  const buffer = new ArrayBuffer(44 + frames * 2);
+  const view = new DataView(buffer);
+  const writeText = (offset, text) => {
+    for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+  };
+  writeText(0, "RIFF");
+  view.setUint32(4, 36 + frames * 2, true);
+  writeText(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 16000, true);
+  view.setUint32(28, 32000, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeText(36, "data");
+  view.setUint32(40, frames * 2, true);
+  let offset = 44;
+  for (const chunk of chunks) {
+    for (let i = 0; i < chunk.length; i++) {
+      const sample = Math.max(-1, Math.min(1, chunk[i]));
+      view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+      offset += 2;
+    }
+  }
+  return new Blob([buffer], { type: "audio/wav" });
+}
+
+function hidePlayback() {
+  if (dom.playbackAudio) {
+    dom.playbackAudio.pause();
+    dom.playbackAudio.removeAttribute("src");
+    dom.playbackAudio.load();
+  }
+  if (playbackUrl) {
+    URL.revokeObjectURL(playbackUrl);
+    playbackUrl = null;
+  }
+  if (dom.playbackProgress) dom.playbackProgress.value = 0;
+  renderPlayback();
+}
+
+function setupPlayback(chunks) {
+  hidePlayback();
+  const total = chunks ? chunks.reduce((sum, chunk) => sum + chunk.length, 0) : 0;
+  if (!chunks || !total) return;
+  try {
+    playbackUrl = URL.createObjectURL(buildWavBlob(chunks));
+    dom.playbackAudio.src = playbackUrl;
+    dom.playbackAudio.load();
+    renderPlayback();
+  } catch {
+    hidePlayback();
+  }
+}
+
+function togglePlayback() {
+  if (!playbackUrl) return;
+  const audio = dom.playbackAudio;
+  if (audio.paused) {
+    const attempt = audio.play();
+    if (attempt && typeof attempt.catch === "function") attempt.catch(() => renderPlayback());
+  } else {
+    audio.pause();
+  }
 }
 
 function renderRecordPanel() {
@@ -995,6 +1090,7 @@ function renderAll() {
   renderModelCard();
   renderModelsCard();
   renderFileProgress();
+  renderPlayback();
   renderStatus();
   renderThemeButtonOnly();
   if (dom.speakHint) dom.speakHint.textContent = t("speakHint");
@@ -1215,6 +1311,7 @@ function onWorkerMessage(event) {
     state.activeRecording = null;
     resetTimer();
     resetWaveform();
+    setupPlayback(rec ? rec.chunks : null);
     renderAll();
     renderTranscript();
     saveCompletedTranscript(rec && rec.baselineText ? rec.baselineText : "");
@@ -1952,6 +2049,7 @@ function makeMicCallbacks(pending) {
 
 async function startRecordingFlow() {
   if (state.phase !== "idle" || state.engine !== "ready" || state.fileJob) return;
+  hidePlayback();
   const pending = {
     cancelled: false,
     ready: false,
@@ -2132,6 +2230,7 @@ function finishFileJob(kind, statusKey = null) {
 async function transcribeFileFlow(file) {
   if (!file || state.fileJob || state.phase !== "idle") return;
   if (state.engine !== "ready") return;
+  hidePlayback();
 
   const job = {
     id: ++fileSeq,
@@ -2807,6 +2906,21 @@ function wireEvents() {
   });
 
   dom.recordBtn.addEventListener("click", onRecordClick);
+
+  dom.playbackBtn.addEventListener("click", togglePlayback);
+  dom.playbackAudio.addEventListener("play", renderPlayback);
+  dom.playbackAudio.addEventListener("pause", renderPlayback);
+  dom.playbackAudio.addEventListener("ended", () => {
+    dom.playbackAudio.currentTime = 0;
+    renderPlayback();
+  });
+  dom.playbackAudio.addEventListener("timeupdate", () => {
+    const duration = dom.playbackAudio.duration;
+    const ratio =
+      Number.isFinite(duration) && duration > 0 ? dom.playbackAudio.currentTime / duration : 0;
+    dom.playbackProgress.value = clamp(ratio, 0, 1);
+  });
+  dom.playbackAudio.addEventListener("loadedmetadata", renderPlayback);
 
   dom.chooseFileBtn.addEventListener("click", () => dom.fileInput.click());
   dom.fileInput.addEventListener("change", () => {

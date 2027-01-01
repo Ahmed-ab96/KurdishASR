@@ -103,6 +103,14 @@
       <p class="hint" id="speakHint" data-i18n="speakHint">Bikeve û bi zelalî biaxivîne. Nivîs dê li vir xuya bibe.</p>
     </section>
 
+    <div class="playback" id="playback" hidden>
+      <button type="button" class="playback-btn" id="playbackBtn" aria-label="Play the last recording">
+        <span class="playback-icon" id="playbackIcon" aria-hidden="true"></span>
+      </button>
+      <progress class="playback-progress" id="playbackProgress" max="1" value="0" aria-label="Recording playback progress"></progress>
+    </div>
+    <audio id="playbackAudio" preload="metadata" hidden></audio>
+
     <section class="panel upload-panel" id="uploadPanel" aria-label="Barkirina faylê" data-i18n-aria-label="uploadPanelAria" hidden>
       <div class="dropzone" id="dropzone">
         <span class="drop-icon" aria-hidden="true">

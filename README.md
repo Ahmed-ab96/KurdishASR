@@ -41,6 +41,10 @@ During a live recording the app loads tinyasr's tinylid language-id model (`tiny
 
 The switch under the language controls turns this detection on or off. It is on by default and remembered on the device under `kstt-auto-lang`. While it is off, recordings stay in the chosen speech language, the status line never shows a detected language, and the tinylid model is neither loaded nor downloaded.
 
+## Playing back the last recording
+
+After a live recording stops, its audio (the same 16 kHz mono audio the engine heard) is kept in memory and a compact play/pause control with a progress bar appears below the recorder. It hides when a new recording starts, in upload mode and when there is no recording yet, and its labels follow the interface language.
+
 ## Optional local history
 
 History is **off by default**. In the History card, turn on **Keep history on this device** to save completed transcripts locally on the device. When it is on:
@@ -74,7 +78,7 @@ The **Share** button in the transcript actions opens the device's share sheet wi
 4. If the app shell is cached but the chosen language's model was never downloaded, opening offline shows the localized “connect once” message and disables file/record until a connection is available.
 5. Browser storage can be cleared by the user or the OS; one online visit is then needed to restore the caches.
 
-The service worker uses relative paths and a versioned shell cache (`kstt-shell-v26`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
+The service worker uses relative paths and a versioned shell cache (`kstt-shell-v27`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
 
 ## Running locally
 
@@ -136,7 +140,7 @@ No cross-origin isolation or `SharedArrayBuffer` is needed because the engine ru
 2. Press the theme button: System → Light → Dark → System. In System, switch the device appearance and confirm the app follows live. Reload and confirm no wrong-theme flash.
 3. Try all three interface languages and several speech languages from the list. Confirm every label, status, and error is translated, Sorani mirrors the layout, and the transcript direction follows the speech language even when the interface language differs. Pick a language whose model is not on the device (the list says so) and confirm its download starts with progress; pick a language sharing an already downloaded model (Kurmancî ↔ سۆرانی) and confirm no download starts.
 4. Upload a Kurdish clip in Kurmanji and in Sorani. Confirm script/direction, progress, cancel, and the final text.
-5. On a phone over HTTPS, dictate in both speech languages. Confirm live partial words are visually distinct, pauses commit words, paragraphs form, and Stop returns cleanly. Record in one language while another is selected and confirm the status line shows the detected language and the transcript switches to it (or that the picker overrides it). Turn the detection switch off, reload, and confirm it stays off and recordings keep the chosen language.
+5. On a phone over HTTPS, dictate in both speech languages. Confirm live partial words are visually distinct, pauses commit words, paragraphs form, and Stop returns cleanly. Record in one language while another is selected and confirm the status line shows the detected language and the transcript switches to it (or that the picker overrides it). Turn the detection switch off, reload, and confirm it stays off and recordings keep the chosen language. After Stop, play the last recording back and confirm it pauses, ends and disappears when a new recording starts.
 6. Test Copy (toast), Share (the share sheet opens, or copying where sharing is unavailable), Download `.txt`, Download `.srt` (a toast confirms it and the cues have sensible times), and Clear (confirmation dialog), in all three interface languages.
 7. Open History (off by default): turn it on, finish a live recording and a file upload, confirm both appear locally, copy an entry, open an entry, delete one, and use Delete all. Type in the search field and confirm the list filters as you type, shows the no-results message when nothing matches, and returns to the full list when cleared. Turn history off and confirm existing entries remain and can still be deleted. Reload and confirm the toggle and entries persist.
 8. Reload and transcribe again. Confirm the model loads from cache without downloading, and switching between languages that share a model does not re-download it. In the Language models card, check the sizes and total, delete a shared model and confirm the confirmation names every language it removes and the card then flags the selected language as needing a download.
