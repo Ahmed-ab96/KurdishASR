@@ -72,6 +72,7 @@ const dom = {
   playbackBtn: $("playbackBtn"),
   playbackIcon: $("playbackIcon"),
   playbackProgress: $("playbackProgress"),
+  playbackDownloadBtn: $("playbackDownloadBtn"),
   playbackAudio: $("playbackAudio"),
   uploadPanel: $("uploadPanel"),
   waveform: $("waveform"),
@@ -222,6 +223,7 @@ let pendingDetect = null;
 let detectSeq = 0;
 let recordSeq = 0;
 let playbackUrl = null;
+let playbackBlob = null;
 let fileSeq = 0;
 let toastTimer = null;
 let timerInterval = null;
@@ -744,6 +746,10 @@ function renderPlayback() {
   dom.playbackBtn.title = label;
   dom.playbackBtn.setAttribute("aria-pressed", String(playing));
   dom.playbackProgress.setAttribute("aria-label", t("playbackProgressAria"));
+  const downloadLabel = t("recordingDownloadAria");
+  dom.playbackDownloadBtn.setAttribute("aria-label", downloadLabel);
+  dom.playbackDownloadBtn.title = downloadLabel;
+  dom.playbackDownloadBtn.disabled = !playbackUrl || isBusy();
   const duration = audio ? audio.duration : NaN;
   const ratio = Number.isFinite(duration) && duration > 0 ? audio.currentTime / duration : 0;
   dom.playbackProgress.value = clamp(ratio, 0, 1);
@@ -789,6 +795,7 @@ function hidePlayback() {
     URL.revokeObjectURL(playbackUrl);
     playbackUrl = null;
   }
+  playbackBlob = null;
   if (dom.playbackProgress) dom.playbackProgress.value = 0;
   renderPlayback();
 }
@@ -798,12 +805,23 @@ function setupPlayback(chunks) {
   const total = chunks ? chunks.reduce((sum, chunk) => sum + chunk.length, 0) : 0;
   if (!chunks || !total) return;
   try {
-    playbackUrl = URL.createObjectURL(buildWavBlob(chunks));
+    playbackBlob = buildWavBlob(chunks);
+    playbackUrl = URL.createObjectURL(playbackBlob);
     dom.playbackAudio.src = playbackUrl;
     dom.playbackAudio.load();
     renderPlayback();
   } catch {
     hidePlayback();
+  }
+}
+
+function downloadLastRecording() {
+  if (!playbackBlob || isBusy()) return;
+  try {
+    saveBlob(playbackBlob, `deng-${downloadStamp()}.wav`);
+    showToast(t("recordingSaved"));
+  } catch {
+    showToast(t("recordingSaveFailed"), true);
   }
 }
 
@@ -2520,8 +2538,7 @@ function downloadStamp() {
   ].join("");
 }
 
-function downloadFile(text, type, filename) {
-  const blob = new Blob([text], { type });
+function saveBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -2531,6 +2548,10 @@ function downloadFile(text, type, filename) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function downloadFile(text, type, filename) {
+  saveBlob(new Blob([text], { type }), filename);
 }
 
 function downloadTranscript() {
@@ -2949,6 +2970,7 @@ function wireEvents() {
   dom.recordBtn.addEventListener("click", onRecordClick);
 
   dom.playbackBtn.addEventListener("click", togglePlayback);
+  dom.playbackDownloadBtn.addEventListener("click", downloadLastRecording);
   dom.playbackAudio.addEventListener("play", renderPlayback);
   dom.playbackAudio.addEventListener("pause", renderPlayback);
   dom.playbackAudio.addEventListener("ended", () => {

@@ -116,6 +116,10 @@
         <span class="playback-icon" id="playbackIcon" aria-hidden="true"></span>
       </button>
       <progress class="playback-progress" id="playbackProgress" max="1" value="0" aria-label="Recording playback progress"></progress>
+      <button type="button" class="playback-download" id="playbackDownloadBtn" aria-label="Download the last recording as a WAV file">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M5 20h14"/></svg>
+        <span data-i18n="recordingDownload">Download .wav</span>
+      </button>
     </div>
     <audio id="playbackAudio" preload="metadata" hidden></audio>
 
