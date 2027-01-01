@@ -2016,7 +2016,8 @@ mark.find-match.is-active {
   font-size: 0.76rem;
 }
 
-.history-select-btn[aria-pressed="true"] {
+.history-select-btn[aria-pressed="true"],
+.history-select-btn[aria-pressed="true"]:hover:not(:disabled) {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--on-ink);
