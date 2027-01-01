@@ -182,6 +182,7 @@ const ICONS = {
   historyDownload: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M5 20h14"/></svg>`,
   historyDelete: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>`,
   historyAudioShare: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M17 12V5"/><path d="m14.5 7.5 2.5-2.5 2.5 2.5"/></svg>`,
+  pushpin: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5Z"/><path d="M12 14v6"/></svg>`,
   speaker: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>`,
   edit: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m13.5 6.5 3 3"/></svg>`,
   play: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10-6.5-10-6.5Z"/></svg>`,
@@ -4309,6 +4310,7 @@ function loadHistoryItems() {
           item.audioDuration > 0
             ? item.audioDuration
             : null,
+        pinned: item.pinned === true,
         text: item.text.trim(),
       }))
       .slice(0, MAX_HISTORY);
@@ -4381,7 +4383,11 @@ function renderHistory() {
     dom.historyNote.textContent = t("historyOffWithItems");
   }
   const presentLangs = [];
-  for (const item of items) {
+  const orderedItems = [
+    ...items.filter((item) => item.pinned === true),
+    ...items.filter((item) => item.pinned !== true),
+  ];
+  for (const item of orderedItems) {
     if (!presentLangs.includes(item.lang)) presentLangs.push(item.lang);
   }
   if (state.historyLangFilter && !presentLangs.includes(state.historyLangFilter)) {
@@ -4412,8 +4418,8 @@ function renderHistory() {
   }
   const query = state.historyQuery.trim().toLowerCase();
   const filtered = state.historyLangFilter
-    ? items.filter((item) => item.lang === state.historyLangFilter)
-    : items;
+    ? orderedItems.filter((item) => item.lang === state.historyLangFilter)
+    : orderedItems;
   const visible = query
     ? filtered.filter((item) => item.text.toLowerCase().includes(query))
     : filtered;
@@ -4436,6 +4442,15 @@ function renderHistory() {
     head.className = "history-item-head";
     const meta = document.createElement("div");
     meta.className = "history-meta";
+    if (item.pinned === true) {
+      const pinMark = document.createElement("span");
+      pinMark.className = "history-pin-mark";
+      pinMark.setAttribute("role", "img");
+      pinMark.setAttribute("aria-label", t("historyPinnedMark"));
+      pinMark.title = t("historyPinnedMark");
+      pinMark.innerHTML = ICONS.pushpin;
+      meta.appendChild(pinMark);
+    }
     const langTag = document.createElement("span");
     langTag.className = "history-lang";
     langTag.textContent = lang.label;
@@ -4573,6 +4588,23 @@ function renderHistory() {
       }
     }
 
+    const pinBtn = document.createElement("button");
+    pinBtn.type = "button";
+    pinBtn.className = "chip-btn history-pin-btn";
+    pinBtn.dataset.historyAction = "pin";
+    pinBtn.dataset.historyId = item.id;
+    const pinLabel = t(item.pinned === true ? "historyUnpinAria" : "historyPinAria");
+    pinBtn.setAttribute("aria-label", pinLabel);
+    pinBtn.title = pinLabel;
+    pinBtn.setAttribute("aria-pressed", String(item.pinned === true));
+    const pinIcon = document.createElement("span");
+    pinIcon.setAttribute("aria-hidden", "true");
+    pinIcon.innerHTML = ICONS.pushpin;
+    const pinText = document.createElement("span");
+    pinText.textContent = t(item.pinned === true ? "historyUnpin" : "historyPin");
+    pinBtn.append(pinIcon, pinText);
+    actions.appendChild(pinBtn);
+
     const openBtn = document.createElement("button");
     openBtn.type = "button";
     openBtn.className = "chip-btn";
@@ -4675,6 +4707,22 @@ function setHistoryEnabled(enabled) {
     if (text) addHistoryEntry(text, state.speechLang);
   }
   renderHistory();
+}
+
+function toggleHistoryPinned(id) {
+  if (!state.historyAvailable) return;
+  const item = state.historyItems.find((entry) => entry.id === id);
+  if (!item) return;
+  const next = item.pinned !== true;
+  if (next) item.pinned = true;
+  else delete item.pinned;
+  const saved = persistHistory();
+  renderHistory();
+  if (!saved) {
+    showToast(t("historySaveFailed"), true);
+    return;
+  }
+  showToast(t(next ? "historyPinned" : "historyUnpinned"));
 }
 
 function deleteHistoryEntry(id) {
@@ -4933,6 +4981,7 @@ function wireEvents() {
     else if (btn.dataset.historyAction === "open") openHistoryEntry(id);
     else if (btn.dataset.historyAction === "speak") toggleHistoryEntrySpeech(id);
     else if (btn.dataset.historyAction === "speak-stop") stopHistoryEntrySpeech(id);
+    else if (btn.dataset.historyAction === "pin") toggleHistoryPinned(id);
     else if (btn.dataset.historyAction === "copy") copyHistoryEntry(id);
     else if (btn.dataset.historyAction === "share") shareHistoryEntry(id);
     else if (btn.dataset.historyAction === "delete") deleteHistoryEntry(id);

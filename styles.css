@@ -2195,6 +2195,27 @@ mark.find-match.is-active {
   height: 15px;
 }
 
+.history-pin-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent);
+}
+
+.history-pin-mark svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.history-pin-btn[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .history-empty {
   margin: 0;
   padding: 14px 8px;
