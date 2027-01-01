@@ -930,6 +930,63 @@ function renderStatus() {
   dom.offlineChip.textContent = t("offlineBadge");
 }
 
+// ---------- Background notifications ----------
+
+let notificationPermissionRequested = false;
+
+function notificationsSupported() {
+  return typeof Notification === "function";
+}
+
+function ensureNotificationPermission() {
+  if (!notificationsSupported()) return;
+  if (Notification.permission !== "default") return;
+  if (notificationPermissionRequested) return;
+  notificationPermissionRequested = true;
+  try {
+    const result = Notification.requestPermission();
+    if (result && typeof result.catch === "function") result.catch(() => {});
+  } catch {
+    // asking for permission is optional
+  }
+}
+
+function showTranscriptionNotification(kind) {
+  if (document.visibilityState === "visible") return;
+  if (!notificationsSupported() || Notification.permission !== "granted") return;
+  const title = t(kind === "error" ? "notifyFailedTitle" : "notifyReadyTitle");
+  const body = t(kind === "error" ? "notifyFailedBody" : "notifyReadyBody");
+  const options = { body, tag: "deng-transcription", icon: "./apple-touch-icon.png" };
+  try {
+    const notification = new Notification(title, options);
+    notification.onclick = () => {
+      try {
+        window.focus();
+        notification.close();
+      } catch {
+        // nothing else to do
+      }
+    };
+    return;
+  } catch {
+    // some browsers only allow notifications through the service worker
+  }
+  try {
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+      navigator.serviceWorker
+        .getRegistration()
+        .then((registration) => {
+          if (registration && typeof registration.showNotification === "function") {
+            registration.showNotification(title, options);
+          }
+        })
+        .catch(() => {});
+    }
+  } catch {
+    // notifications are optional
+  }
+}
+
 // ---------- Actions and controls ----------
 
 function isBusy() {
@@ -1802,6 +1859,7 @@ function onWorkerMessage(event) {
     if (finishKey) setStatus(finishKey, null, "error");
     else if (transcript.hasCommitted()) setStatus("statusStopped", null, "success");
     else setStatus("noSpeech", null, "neutral");
+    showTranscriptionNotification(finishKey ? "error" : "done");
   }
 }
 
@@ -2472,6 +2530,7 @@ function handleLiveError(statusKey) {
   resetWaveform();
   setStatus(statusKey, null, "error");
   renderAll();
+  showTranscriptionNotification("error");
 }
 
 function handleMicChunk(rec, pcm) {
@@ -2542,6 +2601,7 @@ function makeMicCallbacks(pending) {
 
 async function startRecordingFlow() {
   if (state.phase !== "idle" || state.engine !== "ready" || state.fileJob) return;
+  ensureNotificationPermission();
   hidePlayback();
   acceptDraft();
   const pending = {
@@ -2800,7 +2860,13 @@ function finishFileJob(kind, statusKey = null) {
   }
   renderFileProgress();
   renderControls();
-  if (nextFile) transcribeFileFlow(nextFile);
+  if (nextFile) {
+    transcribeFileFlow(nextFile);
+  } else if (kind === "done") {
+    showTranscriptionNotification("done");
+  } else if (kind === "error") {
+    showTranscriptionNotification("error");
+  }
 }
 
 async function transcribeFileFlow(file) {
@@ -2895,6 +2961,7 @@ function enqueueFiles(files) {
   const list = Array.from(files || []).filter(Boolean);
   if (!list.length) return;
   if (state.fileJob || state.phase !== "idle" || state.engine !== "ready") return;
+  ensureNotificationPermission();
   state.fileQueue = list.slice(1);
   state.fileQueueTotal = list.length;
   state.fileQueueDone = 0;
