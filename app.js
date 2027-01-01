@@ -154,6 +154,7 @@ const ICONS = {
   historyOpen: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h11"/><path d="m11 8 4 4-4 4"/><path d="M18 5v14"/></svg>`,
   historyCopy: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 16V6a2 2 0 0 1 2-2h8"/></svg>`,
   historyShare: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>`,
+  historyDownload: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M5 20h14"/></svg>`,
   historyDelete: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>`,
   edit: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m13.5 6.5 3 3"/></svg>`,
   play: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10-6.5-10-6.5Z"/></svg>`,
@@ -3263,6 +3264,25 @@ function stopHistoryAudio() {
   renderHistory();
 }
 
+async function downloadHistoryEntryAudio(entryId) {
+  const item = state.historyItems.find((entry) => entry.id === entryId);
+  if (!item || item.hasAudio !== true) return;
+  const blob = await getEntryAudio(entryId);
+  if (!blob) {
+    item.hasAudio = false;
+    persistHistory();
+    renderHistory();
+    showToast(t("recordingSaveFailed"), true);
+    return;
+  }
+  try {
+    saveBlob(blob, `deng-${downloadStamp()}.wav`);
+    showToast(t("recordingSaved"));
+  } catch {
+    showToast(t("recordingSaveFailed"), true);
+  }
+}
+
 async function toggleHistoryAudio(entryId) {
   if (!entryId) return;
   if (historyAudioEl && historyAudioId === entryId) {
@@ -3463,6 +3483,20 @@ function renderHistory() {
       audioText.textContent = t(playing ? "historyAudioPause" : "historyAudioPlay");
       audioBtn.append(audioIcon, audioText);
       actions.appendChild(audioBtn);
+
+      const audioDownloadBtn = document.createElement("button");
+      audioDownloadBtn.type = "button";
+      audioDownloadBtn.className = "chip-btn";
+      audioDownloadBtn.dataset.historyAction = "audio-download";
+      audioDownloadBtn.dataset.historyId = item.id;
+      audioDownloadBtn.setAttribute("aria-label", t("historyAudioDownloadAria"));
+      const audioDownloadIcon = document.createElement("span");
+      audioDownloadIcon.setAttribute("aria-hidden", "true");
+      audioDownloadIcon.innerHTML = ICONS.historyDownload;
+      const audioDownloadText = document.createElement("span");
+      audioDownloadText.textContent = t("recordingDownload");
+      audioDownloadBtn.append(audioDownloadIcon, audioDownloadText);
+      actions.appendChild(audioDownloadBtn);
     }
 
     const openBtn = document.createElement("button");
@@ -3785,6 +3819,7 @@ function wireEvents() {
     if (!btn) return;
     const id = btn.dataset.historyId;
     if (btn.dataset.historyAction === "audio") toggleHistoryAudio(id);
+    else if (btn.dataset.historyAction === "audio-download") downloadHistoryEntryAudio(id);
     else if (btn.dataset.historyAction === "open") openHistoryEntry(id);
     else if (btn.dataset.historyAction === "copy") copyHistoryEntry(id);
     else if (btn.dataset.historyAction === "share") shareHistoryEntry(id);
