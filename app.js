@@ -128,6 +128,11 @@ const dom = {
   downloadSrtBtn: $("downloadSrtBtn"),
   downloadDocBtn: $("downloadDocBtn"),
   shareBtn: $("shareBtn"),
+  readAloudBtn: $("readAloudBtn"),
+  readAloudIcon: $("readAloudIcon"),
+  readAloudLabel: $("readAloudLabel"),
+  readAloudStopBtn: $("readAloudStopBtn"),
+  readAloudStopLabel: $("readAloudStopLabel"),
   importBtn: $("importBtn"),
   importInput: $("importInput"),
   importDialog: $("importDialog"),
@@ -171,6 +176,7 @@ const ICONS = {
   historyDownload: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M5 20h14"/></svg>`,
   historyDelete: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>`,
   historyAudioShare: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M17 12V5"/><path d="m14.5 7.5 2.5-2.5 2.5 2.5"/></svg>`,
+  speaker: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>`,
   edit: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m13.5 6.5 3 3"/></svg>`,
   play: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10-6.5-10-6.5Z"/></svg>`,
   pause: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14"/><path d="M16 5v14"/></svg>`,
@@ -1265,6 +1271,7 @@ function renderActions() {
     dom.findBtn.setAttribute("aria-pressed", String(state.findOpen));
   }
   dom.clearBtn.setAttribute("aria-label", t("clearAria"));
+  renderSpeechControls(blocked, hasText);
   updateHistoryDownloadButton();
   renderEditButton();
 }
@@ -2858,6 +2865,7 @@ function makeMicCallbacks(pending) {
 
 async function startRecordingFlow() {
   if (state.phase !== "idle" || state.engine !== "ready" || state.fileJob) return;
+  stopSpeech();
   ensureNotificationPermission();
   hidePlayback();
   acceptDraft();
@@ -3129,6 +3137,7 @@ function finishFileJob(kind, statusKey = null) {
 async function transcribeFileFlow(file) {
   if (!file || state.fileJob || state.phase !== "idle") return;
   if (state.engine !== "ready") return;
+  stopSpeech();
   hidePlayback();
   acceptDraft();
 
@@ -3271,6 +3280,7 @@ function insertPlainText(text) {
 
 function startEditing() {
   if (state.editing || isBusy() || !transcript.hasText()) return;
+  stopSpeech();
   if (state.findOpen) closeFind();
   state.editing = true;
   state.editBaseline = transcript.toText();
@@ -3591,6 +3601,162 @@ function downloadDoc() {
   }
 }
 
+// ---------- Read aloud ----------
+
+const SPEECH_STATE_LABELS = {
+  idle: { label: "readAloud", aria: "readAloudAria" },
+  speaking: { label: "readAloudPause", aria: "readAloudPauseAria" },
+  paused: { label: "readAloudResume", aria: "readAloudResumeAria" },
+};
+
+let speechState = "idle";
+let speechUtterance = null;
+
+function speechSupported() {
+  return (
+    typeof window !== "undefined" &&
+    "speechSynthesis" in window &&
+    typeof SpeechSynthesisUtterance === "function"
+  );
+}
+
+function voiceForSpeechLanguage(meta) {
+  try {
+    const synth = window.speechSynthesis;
+    const voices = synth && typeof synth.getVoices === "function" ? synth.getVoices() || [] : [];
+    if (!voices.length) return null;
+    const targets = [];
+    for (const value of [meta.htmlLang, meta.code]) {
+      const lower = String(value || "").toLowerCase();
+      if (!lower) continue;
+      if (!targets.includes(lower)) targets.push(lower);
+      const base = lower.split("-")[0];
+      if (base && !targets.includes(base)) targets.push(base);
+    }
+    for (const target of targets) {
+      const match = voices.find((voice) => {
+        const lang = String(voice.lang || "").toLowerCase().replace(/_/g, "-");
+        return lang === target || lang.startsWith(`${target}-`);
+      });
+      if (match) return match;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function renderSpeechControls(blocked, hasText) {
+  if (!dom.readAloudBtn) return;
+  const supported = speechSupported();
+  const busy = typeof blocked === "boolean" ? blocked : isBusy();
+  const hasContent = typeof hasText === "boolean" ? hasText : transcript.hasText();
+  const keys = SPEECH_STATE_LABELS[speechState] || SPEECH_STATE_LABELS.idle;
+  dom.readAloudBtn.hidden = !supported;
+  dom.readAloudBtn.disabled = !supported || busy || !hasContent;
+  dom.readAloudBtn.setAttribute("aria-label", t(keys.aria));
+  dom.readAloudBtn.title = t(keys.aria);
+  dom.readAloudBtn.setAttribute("aria-pressed", String(speechState === "speaking"));
+  if (dom.readAloudIcon) {
+    dom.readAloudIcon.innerHTML =
+      speechState === "speaking" ? ICONS.pause : speechState === "paused" ? ICONS.play : ICONS.speaker;
+  }
+  if (dom.readAloudLabel) dom.readAloudLabel.textContent = t(keys.aria);
+  if (dom.readAloudStopBtn) {
+    const active = supported && speechState !== "idle";
+    dom.readAloudStopBtn.hidden = !active;
+    dom.readAloudStopBtn.disabled = !active;
+    dom.readAloudStopBtn.setAttribute("aria-label", t("readAloudStopAria"));
+    dom.readAloudStopBtn.title = t("readAloudStopAria");
+    if (dom.readAloudStopLabel) dom.readAloudStopLabel.textContent = t("readAloudStopAria");
+  }
+}
+
+function startSpeaking() {
+  if (!speechSupported()) return;
+  const text = transcript.toText().trim();
+  if (!text) return;
+  const synth = window.speechSynthesis;
+  try {
+    synth.cancel();
+  } catch {
+    // nothing is playing
+  }
+  const meta = speechMeta(state.speechLang);
+  const utterance = new SpeechSynthesisUtterance(text);
+  const voice = voiceForSpeechLanguage(meta);
+  if (voice) utterance.voice = voice;
+  utterance.lang = meta.code || meta.htmlLang;
+  utterance.onend = () => {
+    if (speechUtterance !== utterance) return;
+    speechUtterance = null;
+    speechState = "idle";
+    renderSpeechControls();
+  };
+  utterance.onerror = (event) => {
+    if (speechUtterance !== utterance) return;
+    speechUtterance = null;
+    speechState = "idle";
+    renderSpeechControls();
+    const code = event && event.error;
+    if (code && code !== "interrupted" && code !== "canceled") {
+      showToast(t("readAloudFailed"), true);
+    }
+  };
+  speechUtterance = utterance;
+  speechState = "speaking";
+  try {
+    synth.speak(utterance);
+  } catch {
+    speechUtterance = null;
+    speechState = "idle";
+    showToast(t("readAloudFailed"), true);
+  }
+  renderSpeechControls();
+}
+
+function pauseSpeech() {
+  if (!speechSupported() || speechState !== "speaking") return;
+  try {
+    window.speechSynthesis.pause();
+  } catch {
+    // keep the current state if pausing is unsupported
+    return;
+  }
+  speechState = "paused";
+  renderSpeechControls();
+}
+
+function resumeSpeech() {
+  if (!speechSupported() || speechState !== "paused") return;
+  try {
+    window.speechSynthesis.resume();
+  } catch {
+    return;
+  }
+  speechState = "speaking";
+  renderSpeechControls();
+}
+
+function stopSpeech() {
+  if (!speechSupported()) return;
+  const wasActive = speechState !== "idle" || speechUtterance !== null;
+  speechUtterance = null;
+  speechState = "idle";
+  try {
+    window.speechSynthesis.cancel();
+  } catch {
+    // nothing to stop
+  }
+  if (wasActive) renderSpeechControls();
+}
+
+function toggleSpeech() {
+  if (speechState === "speaking") pauseSpeech();
+  else if (speechState === "paused") resumeSpeech();
+  else startSpeaking();
+}
+
 function downloadHistoryAll() {
   if (!state.historyAvailable || !state.historyItems.length || isBusy()) return;
   try {
@@ -3609,6 +3775,7 @@ function downloadHistoryAll() {
 }
 
 function clearTranscript() {
+  stopSpeech();
   acceptDraft();
   transcript.reset();
   state.followTranscript = true;
@@ -3632,6 +3799,7 @@ async function importTranscriptFile(file) {
     showToast(t("importUnreadable"), true);
     return;
   }
+  stopSpeech();
   transcript.loadText(clean);
   state.followTranscript = true;
   renderTranscript();
@@ -4309,6 +4477,7 @@ function openHistoryEntry(id) {
   if (isBusy()) return;
   const item = state.historyItems.find((entry) => entry.id === id);
   if (!item) return;
+  stopSpeech();
   acceptDraft();
   if (state.speechLang !== item.lang) {
     state.speechLang = item.lang;
@@ -4432,6 +4601,8 @@ function wireEvents() {
   dom.downloadSrtBtn.addEventListener("click", downloadSubtitles);
   dom.downloadDocBtn.addEventListener("click", downloadDoc);
   dom.shareBtn.addEventListener("click", shareTranscript);
+  dom.readAloudBtn.addEventListener("click", toggleSpeech);
+  dom.readAloudStopBtn.addEventListener("click", stopSpeech);
   dom.importBtn.addEventListener("click", () => {
     if (isBusy()) return;
     dom.importInput.click();
