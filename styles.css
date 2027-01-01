@@ -1598,6 +1598,33 @@ progress:not([value])::-webkit-progress-value {
   color: var(--live-text);
 }
 
+.transcript[data-size="small"] {
+  font-size: 0.98rem;
+  line-height: 1.7;
+}
+
+.transcript[data-size="large"] {
+  font-size: 1.42rem;
+  line-height: 2.05;
+}
+
+.text-size-glyph {
+  font-weight: 800;
+  line-height: 1;
+}
+
+.text-size-glyph[data-size="small"] {
+  font-size: 0.78rem;
+}
+
+.text-size-glyph[data-size="normal"] {
+  font-size: 1rem;
+}
+
+.text-size-glyph[data-size="large"] {
+  font-size: 1.3rem;
+}
+
 /* History */
 
 .history-card {

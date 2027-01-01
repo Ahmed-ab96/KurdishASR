@@ -27,7 +27,7 @@ One tinyasr model file can serve several languages (for example `en-ru-uk.tzf.gz
 ## Language and theme behavior
 
 - **Interface language** (`Kurmancî` / `کوردیی ناوەندی` / `English` / `العربية` / `فارسی`) is its own selector in the header and controls all labels, statuses, errors, direction, and text alignment. Switching it never downloads anything.
-- **Speech language** is a separate visible list built from tinyasr's models. Each entry shows whether its model is already on the device or its download size; picking a language whose model is not downloaded yet starts that download with progress, picking a downloaded one uses the copy on the device. Each model is cached separately (`kstt-model-<id>-v1`) and loaded into the engine only when needed. The chosen language's code is sent to the engine, and the transcript's direction/script follow it.
+- **Speech language** is a separate visible list built from tinyasr's models. Each entry shows whether its model is already on the device or its download size; picking a language whose model is not downloaded yet starts that download with progress, picking a downloaded one uses the copy on the device. Each model is cached separately (`kstt-model-<id>-v1`) and loaded into the engine only when needed. The chosen language's code is sent to the engine, and the transcript's direction/script follow it. Languages used recently appear first in a pinned "Recently used" group at the top of the list (remembered on the device under `kstt-recent-langs`); choosing a language moves it to the front, and with nothing saved yet the list keeps its usual order.
 - On first visit both language selectors default to Sorani (the compact `کو` interface and سۆرانی speech) when nothing is saved. Each selector is remembered separately afterward, and if only one was saved it seeds the other. Saved speech-language keys from earlier versions (`kurmanji`, `sorani`) keep working.
 - The **theme button** cycles `System → Light → Dark`. System follows the device's light/dark preference live. The chosen mode is stored in `localStorage` under `kstt-theme` and applied by the inline script before the stylesheet loads, so there is no flash of the wrong theme.
 
@@ -63,6 +63,8 @@ History is stored in this browser only, under `localStorage` key `kstt-history-v
 
 The transcript area has an **Edit** button (pencil) next to its title. It edits the whole transcript as plain text, keeps the speech language's direction, supports Enter for a new paragraph, and saves with the checkmark button or Escape. While editing, playback/recording controls wait until you save. If history is on and the edited text matches the most recent saved entry, that entry is updated with the edited text.
 
+A text-size button in the transcript actions cycles the transcript area between small, normal and large text, remembers the choice on the device under `kstt-text-size`, and announces the new size with a toast and a translated label and aria label. Only the transcript text changes size; the rest of the interface stays as it is.
+
 ## Exporting subtitles
 
 Next to the `.txt` download, the transcript actions have a **Download .srt** button that writes the transcript as SubRip subtitles (`deng-<date>.srt`). It uses the word timestamps the engine returns, grouping words into short cues (at most about four seconds or 84 characters, split at sentence ends) and keeping the speech language's script. Words without timestamps, such as text loaded from history or typed by hand, get estimated timings so the export still works. A toast confirms the file was saved.
@@ -79,7 +81,7 @@ The **Share** button in the transcript actions opens the device's share sheet wi
 4. If the app shell is cached but the chosen language's model was never downloaded, opening offline shows the localized “connect once” message and disables file/record until a connection is available.
 5. Browser storage can be cleared by the user or the OS; one online visit is then needed to restore the caches.
 
-The service worker uses relative paths and a versioned shell cache (`kstt-shell-v32`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
+The service worker uses relative paths and a versioned shell cache (`kstt-shell-v34`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
 
 ## Running locally
 
@@ -139,7 +141,7 @@ No cross-origin isolation or `SharedArrayBuffer` is needed because the engine ru
 
 1. Open the preview. Confirm the engine loads, the model card appears, and the controls unlock.
 2. Press the theme button: System → Light → Dark → System. In System, switch the device appearance and confirm the app follows live. Reload and confirm no wrong-theme flash.
-3. Try all five interface languages and several speech languages from the list. Confirm every label, status, and error is translated, the right-to-left interfaces (Sorani, Arabic, Persian) mirror the layout, and the transcript direction follows the speech language even when the interface language differs. Pick a language whose model is not on the device (the list says so) and confirm its download starts with progress; pick a language sharing an already downloaded model (Kurmancî ↔ سۆرانی) and confirm no download starts.
+3. Try all five interface languages and several speech languages from the list. Confirm every label, status, and error is translated, the right-to-left interfaces (Sorani, Arabic, Persian) mirror the layout, and the transcript direction follows the speech language even when the interface language differs. Pick a language whose model is not on the device (the list says so) and confirm its download starts with progress; pick a language sharing an already downloaded model (Kurmancî ↔ سۆرانی) and confirm no download starts. Reopen the speech picker and confirm the last used languages appear first in the Recently used group, and that a fresh profile shows the usual order.
 4. Upload a Kurdish clip in Kurmanji and in Sorani. Confirm script/direction, progress, cancel, and the final text.
 5. On a phone over HTTPS, dictate in both speech languages. Confirm live partial words are visually distinct, pauses commit words, paragraphs form, and Stop returns cleanly. Record in one language while another is selected and confirm the status line shows the detected language and the transcript switches to it (or that the picker overrides it). Turn the detection switch off, reload, and confirm it stays off and recordings keep the chosen language. After Stop, play the last recording back and confirm it pauses, ends and disappears when a new recording starts; tap a word from it in the transcript and confirm playback jumps there and that word is highlighted as it plays; download it as `.wav` and confirm the file plays.
 6. Test Copy (toast), Share (the share sheet opens, or copying where sharing is unavailable), Download `.txt`, Download `.srt` (a toast confirms it and the cues have sensible times), and Clear (confirmation dialog), in all five interface languages.
@@ -147,5 +149,5 @@ No cross-origin isolation or `SharedArrayBuffer` is needed because the engine ru
 8. Reload and transcribe again. Confirm the model loads from cache without downloading, and switching between languages that share a model does not re-download it. In the Language models card, check the sizes and total, delete a shared model and confirm the confirmation names every language it removes and the card then flags the selected language as needing a download.
 9. Load the model once, then go offline and reload. Confirm live and upload flows still work. Clear site data / use a fresh profile offline and confirm the connect-once message.
 10. Deny microphone permission and upload a corrupt file. Confirm clear translated errors.
-11. Check phone-width layout, long Kurdish strings, touch targets, focus rings, and both themes.
+11. Check phone-width layout, long Kurdish strings, touch targets, focus rings, and both themes. Cycle the transcript text size and confirm only the transcript changes and the choice survives a reload.
 12. After deploying to Vercel, open the production URL on a phone and confirm the HTTPS microphone and offline caching. Push a small change and confirm automatic deployment.

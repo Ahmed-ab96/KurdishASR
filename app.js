@@ -12,10 +12,18 @@ const STORE_THEME = "kstt-theme";
 const STORE_UI_LANG = "kstt-ui-lang";
 const STORE_SPEECH_LANG = "kstt-speech-lang";
 const STORE_AUTO_LANG = "kstt-auto-lang";
+const STORE_RECENT_SPEECH = "kstt-recent-langs";
 const STORE_HISTORY_ENABLED = "kstt-history-enabled";
+const STORE_TEXT_SIZE = "kstt-text-size";
 const HISTORY_KEY = "kstt-history-v1";
 const MAX_HISTORY = 50;
 const THEMES = ["system", "light", "dark"];
+const TEXT_SIZES = ["small", "normal", "large"];
+const TEXT_SIZE_LABEL_KEYS = {
+  small: "textSizeSmall",
+  normal: "textSizeNormal",
+  large: "textSizeLarge",
+};
 const LID_MODEL_URL =
   "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/tinylid.bin.gz";
 const LID_MODEL_CACHE = "kstt-model-tinylid-v1";
@@ -95,6 +103,9 @@ const dom = {
   offlineChip: $("offlineChip"),
   transcript: $("transcript"),
   copyBtn: $("copyBtn"),
+  textSizeBtn: $("textSizeBtn"),
+  textSizeGlyph: $("textSizeGlyph"),
+  textSizeLabel: $("textSizeLabel"),
   downloadBtn: $("downloadBtn"),
   downloadSrtBtn: $("downloadSrtBtn"),
   shareBtn: $("shareBtn"),
@@ -175,6 +186,32 @@ function speechMeta(key) {
   return SPEECH_BY_KEY.get(key) || SPEECH_BY_KEY.get("sorani");
 }
 
+function loadRecentSpeechLangs() {
+  const raw = readStore(STORE_RECENT_SPEECH);
+  if (!raw) return [];
+  try {
+    const list = JSON.parse(raw);
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const key of list) {
+      if (typeof key !== "string" || !SPEECH_BY_KEY.has(key) || seen.has(key)) continue;
+      seen.add(key);
+      out.push(key);
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function recordSpeechLanguageUse(langKey) {
+  if (!validSpeechLang(langKey)) return;
+  const next = [langKey, ...state.recentSpeechLangs.filter((key) => key !== langKey)];
+  state.recentSpeechLangs = next;
+  writeStore(STORE_RECENT_SPEECH, JSON.stringify(next));
+}
+
 // Default language is Sorani when nothing is saved.
 
 const savedUi = validUiLang(readStore(STORE_UI_LANG));
@@ -196,6 +233,10 @@ const state = {
   modelsScanned: false,
   lidLoaded: false,
   playbackRecordingId: null,
+  transcriptSize: TEXT_SIZES.includes(readStore(STORE_TEXT_SIZE))
+    ? readStore(STORE_TEXT_SIZE)
+    : "normal",
+  recentSpeechLangs: loadRecentSpeechLangs(),
   autoLangEnabled: readStore(STORE_AUTO_LANG) !== "0",
   phase: "idle", // idle | preparing | recording | stopping
   status: { key: "statusEngineLoading", vars: null, tone: "active" },
@@ -667,6 +708,7 @@ function setSpeechLanguage(lang) {
   }
   state.speechLang = lang;
   writeStore(STORE_SPEECH_LANG, state.speechLang);
+  recordSpeechLanguageUse(lang);
   renderControls();
   renderTranscript();
   switchModelForLanguage();
@@ -961,19 +1003,43 @@ function renderRecordPanel() {
 }
 
 let speechOptionEls = null;
+let speechOrderSignature = "";
 
 function buildSpeechOptions() {
   if (!dom.speechLangSelect) return;
-  dom.speechLangSelect.innerHTML = "";
   speechOptionEls = new Map();
   for (const language of SPEECH_LANGUAGES) {
     const option = document.createElement("option");
     option.value = language.key;
     option.lang = language.htmlLang;
     option.dir = language.dir;
-    dom.speechLangSelect.appendChild(option);
     speechOptionEls.set(language.key, option);
   }
+  arrangeSpeechOptions();
+  speechOrderSignature = `${state.uiLang}|${state.recentSpeechLangs.join(",")}`;
+}
+
+function arrangeSpeechOptions() {
+  if (!dom.speechLangSelect || !speechOptionEls) return;
+  const select = dom.speechLangSelect;
+  select.innerHTML = "";
+  const recentKeys = state.recentSpeechLangs.filter((key) => speechOptionEls.has(key));
+  const recentSet = new Set(recentKeys);
+  if (recentKeys.length) {
+    const group = document.createElement("optgroup");
+    group.label = t("speechRecentGroup");
+    for (const key of recentKeys) {
+      const option = speechOptionEls.get(key);
+      if (option) group.appendChild(option);
+    }
+    if (group.children.length) select.appendChild(group);
+  }
+  for (const language of SPEECH_LANGUAGES) {
+    if (recentSet.has(language.key)) continue;
+    const option = speechOptionEls.get(language.key);
+    if (option) select.appendChild(option);
+  }
+  select.value = state.speechLang;
 }
 
 function speechOptionText(language) {
@@ -1001,6 +1067,11 @@ function renderSpeechOptions() {
   for (const language of SPEECH_LANGUAGES) {
     const option = speechOptionEls.get(language.key);
     if (option) option.textContent = speechOptionText(language);
+  }
+  const signature = `${state.uiLang}|${state.recentSpeechLangs.join(",")}`;
+  if (signature !== speechOrderSignature) {
+    speechOrderSignature = signature;
+    arrangeSpeechOptions();
   }
   dom.speechLangSelect.value = state.speechLang;
   const rec = state.activeRecording;
@@ -1220,12 +1291,32 @@ function renderFileProgress() {
   }
 }
 
+function renderTextSize() {
+  if (dom.transcript) dom.transcript.dataset.size = state.transcriptSize;
+  if (!dom.textSizeBtn) return;
+  const current = t(TEXT_SIZE_LABEL_KEYS[state.transcriptSize]);
+  const label = t("textSizeAria", { size: current });
+  dom.textSizeBtn.setAttribute("aria-label", label);
+  dom.textSizeBtn.title = label;
+  if (dom.textSizeGlyph) dom.textSizeGlyph.dataset.size = state.transcriptSize;
+  if (dom.textSizeLabel) dom.textSizeLabel.textContent = current;
+}
+
+function cycleTextSize() {
+  const index = TEXT_SIZES.indexOf(state.transcriptSize);
+  state.transcriptSize = TEXT_SIZES[(index + 1) % TEXT_SIZES.length];
+  writeStore(STORE_TEXT_SIZE, state.transcriptSize);
+  renderTextSize();
+  showToast(t("textSizeChanged", { size: t(TEXT_SIZE_LABEL_KEYS[state.transcriptSize]) }));
+}
+
 function renderAll() {
   renderControls();
   renderModelCard();
   renderModelsCard();
   renderFileProgress();
   renderPlayback();
+  renderTextSize();
   renderStatus();
   renderThemeButtonOnly();
   if (dom.speakHint) dom.speakHint.textContent = t("speakHint");
@@ -1890,6 +1981,7 @@ async function applyRecordingLanguage(rec, langKey, auto) {
     await ensureLidLoaded();
     if (state.activeRecording !== rec || rec.cancelled) return;
     restartRecordingSession(rec, langKey);
+    recordSpeechLanguageUse(langKey);
     setStatus(auto ? "listeningDetected" : "listening", detectedVars, "active");
   } catch {
     if (state.activeRecording !== rec || rec.cancelled) return;
@@ -3030,6 +3122,7 @@ function openHistoryEntry(id) {
   if (state.speechLang !== item.lang) {
     state.speechLang = item.lang;
     writeStore(STORE_SPEECH_LANG, state.speechLang);
+    recordSpeechLanguageUse(item.lang);
   }
   transcript.loadText(item.text);
   state.followTranscript = true;
@@ -3142,6 +3235,7 @@ function wireEvents() {
   });
 
   dom.copyBtn.addEventListener("click", copyTranscript);
+  dom.textSizeBtn.addEventListener("click", cycleTextSize);
   dom.downloadBtn.addEventListener("click", downloadTranscript);
   dom.downloadSrtBtn.addEventListener("click", downloadSubtitles);
   dom.shareBtn.addEventListener("click", shareTranscript);
