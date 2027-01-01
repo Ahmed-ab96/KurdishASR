@@ -2788,7 +2788,10 @@ function finishFileJob(kind, statusKey = null) {
     if (savedEntry && job.audioBlob) saveEntryAudioBlob(savedEntry.id, job.audioBlob);
   }
   const nextFile = kind === "done" && state.fileQueue.length ? state.fileQueue.shift() : null;
-  if (!nextFile) resetFileQueue();
+  if (!nextFile) {
+    resetFileQueue();
+    releaseWakeLock();
+  }
   if (kind === "cancelled") setStatus("cancelled", null, "neutral");
   else if (kind === "error") {
     if (statusKey) setStatus(statusKey, null, "error");
@@ -2816,6 +2819,7 @@ async function transcribeFileFlow(file) {
     snapshot: transcript.snapshot(),
   };
   state.fileJob = job;
+  acquireWakeLock();
   setStatus("decodingFile", null, "active");
   renderAll();
 
@@ -4130,7 +4134,7 @@ function wireEvents() {
   });
 
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && state.phase === "recording") {
+    if (document.visibilityState === "visible" && (state.phase === "recording" || state.fileJob)) {
       acquireWakeLock();
     } else if (document.visibilityState === "hidden") {
       flushDraftSave();
