@@ -1,6 +1,6 @@
 // Offline app shell for Deng. Speech models are cached separately by the app
 // in kstt-model-<id>-v1 and are never removed by a shell update.
-const SHELL_CACHE = "kstt-shell-v83";
+const SHELL_CACHE = "kstt-shell-v84";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -18,6 +18,30 @@ const SHELL_ASSETS = [
   "./vendor/tinyasr/tinyasr.wasm",
   "./vendor/tinyasr/silero_vad.onnx",
   "./vendor/tinyasr/tinypar.tpar",
+  "./src/store.js",
+  "./src/dom.js",
+  "./src/state.js",
+  "./src/utils.js",
+  "./src/bus.js",
+  "./src/engine.js",
+  "./src/models.js",
+  "./src/recording.js",
+  "./src/file-upload.js",
+  "./src/playback.js",
+  "./src/transcript.js",
+  "./src/find.js",
+  "./src/transcript-actions.js",
+  "./src/print.js",
+  "./src/read-aloud.js",
+  "./src/notifications.js",
+  "./src/theme.js",
+  "./src/settings.js",
+  "./src/ui.js",
+  "./src/history-store.js",
+  "./src/history-view.js",
+  "./src/history-actions.js",
+  "./src/events.js",
+  "./src/boot.js",
 ];
 
 self.addEventListener("install", (event) => {

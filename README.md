@@ -8,7 +8,8 @@ There is no framework, build step, server, account, or analytics. The repository
 
 - `index.html` — mobile-first layout, an inline head script that applies the saved theme before first paint, and controls for interface language, speech language, theme, mode, recording, upload, status, and transcript actions.
 - `styles.css` — light and dark palettes from CSS custom properties, RTL-aware layout, AA-oriented contrast, focus styles, reduced-motion support, and large touch targets.
-- `app.js` — interaction logic, transcript model and paragraph grouping, editable transcript text, local storage, optional local history, model download/cache, file flow, live recording flow, status/error messages, copy/download/clear.
+- `app.js` — entry point; imports `src/boot.js` and starts the app.
+- `src/` — the ES modules the app is split into (see the module map below).
 - `i18n.js` — all interface strings and direction metadata in English, Kurmanji (Latin), Sorani (Arabic script), Arabic and Persian.
 - `languages.js` — the speech languages offered, built from tinyasr's published models: each language's code, name, direction and the model file (URL, size, cache name) it needs.
 - `engine/tinyasr-worker.js` — Web Worker adapted from tinyasr's web demo (Apache-2.0). Handles model loading, live sessions, full-context file transcription, progress, and cancellation, plus tinyasr's tinylid language detection.
@@ -24,6 +25,35 @@ https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20f
 ```
 
 One tinyasr model file can serve several languages (for example `en-ru-uk.tzf.gz`); `languages.js` records which file each language belongs to, and the list shows a language as downloaded once its file is cached.
+
+## Module map
+
+`app.js` only imports and boots `src/boot.js`; everything else lives in a small ES module under `src/` and is precached by the service worker:
+
+- `store.js` — localStorage keys and helpers, IndexedDB `kstt-audio-v1` audio storage.
+- `dom.js` — cached element references, `$` and the inline SVG icon set.
+- `state.js` — the shared `state` object and the settings loaded at startup.
+- `utils.js` — translation lookup, formatting, WAV building, download and copy helpers.
+- `bus.js` — tiny event emitter for cross-feature signals.
+- `engine.js` — worker glue, model download/cache scan and tinylid loading.
+- `models.js` — model download card and the downloaded-models manager.
+- `recording.js` — live microphone capture, pause/resume, auto-stop, wake lock and language detection switching.
+- `file-upload.js` — uploaded-file queue, progress and time remaining.
+- `playback.js` — waveform, recording timer and last-recording playback with word seeking.
+- `transcript.js` — transcript model, paragraph grouping, rendering, counts, drafts and editing.
+- `find.js` — find-in-transcript highlighting and navigation.
+- `transcript-actions.js` — copy, share, text/SRT/DOC downloads, import, paste and clear.
+- `print.js` — transcript and history-entry print sheets.
+- `read-aloud.js` — speech synthesis for the transcript and history entries, speed and voice picking.
+- `notifications.js` — background transcription notifications.
+- `theme.js` — theme mode, accent colour and their dialogs.
+- `settings.js` — interface/speech language application, auto-stop, model switching and settings backup/restore.
+- `ui.js` — toast, status line, busy state, action enabling and overall rendering.
+- `history-store.js` — history persistence, stored entry audio and history backup/restore.
+- `history-view.js` — history list, day groups, filters, totals, sort and selection mode.
+- `history-actions.js` — open, delete/undo, pin, title, share, download, bulk actions and audio playback for entries.
+- `events.js` — all DOM and window event wiring.
+- `boot.js` — startup sequence and service-worker registration.
 
 ## First visit
 
@@ -130,7 +160,7 @@ At the bottom of the page, **Back up settings** saves the app's settings — int
 4. If the app shell is cached but the chosen language's model was never downloaded, opening offline shows the localized “connect once” message and disables file/record until a connection is available.
 5. Browser storage can be cleared by the user or the OS; one online visit is then needed to restore the caches.
 
-The service worker uses relative paths and a versioned shell cache (`kstt-shell-v83`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
+The service worker uses relative paths and a versioned shell cache (`kstt-shell-v84`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
 
 ## Installing on the home screen
 
