@@ -15,6 +15,7 @@ const STORE_AUTO_LANG = "kstt-auto-lang";
 const STORE_RECENT_SPEECH = "kstt-recent-langs";
 const STORE_HISTORY_ENABLED = "kstt-history-enabled";
 const STORE_TEXT_SIZE = "kstt-text-size";
+const STORE_DRAFT = "kstt-draft-v1";
 const HISTORY_KEY = "kstt-history-v1";
 const MAX_HISTORY = 50;
 const AUDIO_DB = "kstt-audio-v1";
@@ -108,6 +109,9 @@ const dom = {
   offlineChip: $("offlineChip"),
   transcript: $("transcript"),
   transcriptCount: $("transcriptCount"),
+  draftNotice: $("draftNotice"),
+  draftKeepBtn: $("draftKeepBtn"),
+  draftDiscardBtn: $("draftDiscardBtn"),
   copyBtn: $("copyBtn"),
   textSizeBtn: $("textSizeBtn"),
   textSizeGlyph: $("textSizeGlyph"),
@@ -285,6 +289,8 @@ let recordSeq = 0;
 let playbackUrl = null;
 let playbackBlob = null;
 let playbackActiveWord = null;
+let draftTimer = null;
+let draftRestorePending = false;
 let audioDbPromise = null;
 let historyAudioEl = null;
 let historyAudioUrl = null;
@@ -591,8 +597,98 @@ function updateTranscriptCount(sourceText = null) {
   dom.transcriptCount.textContent = `${t("countWords")}: ${words} · ${t("countChars")}: ${chars}`;
 }
 
+function saveDraftNow() {
+  if (draftRestorePending) return;
+  try {
+    const text = transcript.toText().trim();
+    if (!text) {
+      localStorage.removeItem(STORE_DRAFT);
+      return;
+    }
+    localStorage.setItem(
+      STORE_DRAFT,
+      JSON.stringify({ text, lang: state.speechLang, ts: Date.now() }),
+    );
+  } catch {
+    // storage unavailable
+  }
+}
+
+function scheduleDraftSave() {
+  if (draftRestorePending) return;
+  if (draftTimer) return;
+  draftTimer = setTimeout(() => {
+    draftTimer = null;
+    saveDraftNow();
+  }, 300);
+}
+
+function flushDraftSave() {
+  if (draftTimer) {
+    clearTimeout(draftTimer);
+    draftTimer = null;
+  }
+  saveDraftNow();
+}
+
+function acceptDraft() {
+  if (!draftRestorePending) return;
+  draftRestorePending = false;
+  if (dom.draftNotice) dom.draftNotice.hidden = true;
+}
+
+function keepDraft() {
+  draftRestorePending = false;
+  if (dom.draftNotice) dom.draftNotice.hidden = true;
+  flushDraftSave();
+}
+
+function discardDraft() {
+  draftRestorePending = false;
+  if (dom.draftNotice) dom.draftNotice.hidden = true;
+  transcript.reset();
+  state.followTranscript = true;
+  renderTranscript();
+  renderAll();
+  try {
+    localStorage.removeItem(STORE_DRAFT);
+  } catch {
+    // storage unavailable
+  }
+}
+
+function restoreDraft() {
+  let draft = null;
+  try {
+    const raw = readStore(STORE_DRAFT);
+    if (raw) draft = JSON.parse(raw);
+  } catch {
+    draft = null;
+  }
+  if (!draft || typeof draft.text !== "string" || !draft.text.trim()) return;
+  draftRestorePending = true;
+  const lang = validSpeechLang(draft.lang);
+  if (lang) {
+    state.speechLang = lang;
+    writeStore(STORE_SPEECH_LANG, lang);
+    recordSpeechLanguageUse(lang);
+    if (state.modelsScanned) {
+      const modelId = speechMeta(lang).model;
+      if (state.activeModel === modelId) state.model = "ready";
+      else state.model = state.modelCache[modelId] === true ? "cached" : "missing";
+    }
+  }
+  transcript.loadText(draft.text);
+  state.followTranscript = true;
+  renderTranscript();
+  renderAll();
+  if (dom.draftNotice) dom.draftNotice.hidden = false;
+  else draftRestorePending = false;
+}
+
 function renderTranscript() {
   updateTranscriptCount();
+  scheduleDraftSave();
   const el = dom.transcript;
   const meta = speechMeta(state.speechLang);
   el.dir = meta.dir;
@@ -2425,6 +2521,7 @@ function makeMicCallbacks(pending) {
 async function startRecordingFlow() {
   if (state.phase !== "idle" || state.engine !== "ready" || state.fileJob) return;
   hidePlayback();
+  acceptDraft();
   const pending = {
     cancelled: false,
     ready: false,
@@ -2675,6 +2772,7 @@ async function transcribeFileFlow(file) {
   if (!file || state.fileJob || state.phase !== "idle") return;
   if (state.engine !== "ready") return;
   hidePlayback();
+  acceptDraft();
 
   const job = {
     id: ++fileSeq,
@@ -2828,6 +2926,7 @@ function updateHistoryAfterEdit(beforeText, afterText) {
 
 function finishEditing(save = true) {
   if (!state.editing) return;
+  if (save) acceptDraft();
   const el = dom.transcript;
   const before = state.editBaseline;
   let changed = false;
@@ -3090,9 +3189,11 @@ function downloadHistoryAll() {
 }
 
 function clearTranscript() {
+  acceptDraft();
   transcript.reset();
   state.followTranscript = true;
   renderTranscript();
+  flushDraftSave();
   if (state.engine === "ready" && !isBusy()) setStatus("statusReady", null, "neutral");
   renderAll();
 }
@@ -3115,6 +3216,7 @@ async function importTranscriptFile(file) {
   state.followTranscript = true;
   renderTranscript();
   renderAll();
+  flushDraftSave();
   showToast(t("importDone"));
 }
 
@@ -3126,6 +3228,7 @@ function confirmImport() {
 
 function onImportChosen(file) {
   if (!file || isBusy()) return;
+  acceptDraft();
   if (!transcript.hasText()) {
     importTranscriptFile(file);
     return;
@@ -3737,6 +3840,7 @@ function openHistoryEntry(id) {
   if (isBusy()) return;
   const item = state.historyItems.find((entry) => entry.id === id);
   if (!item) return;
+  acceptDraft();
   if (state.speechLang !== item.lang) {
     state.speechLang = item.lang;
     writeStore(STORE_SPEECH_LANG, state.speechLang);
@@ -3985,8 +4089,13 @@ function wireEvents() {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && state.phase === "recording") {
       acquireWakeLock();
+    } else if (document.visibilityState === "hidden") {
+      flushDraftSave();
     }
   });
+  window.addEventListener("pagehide", flushDraftSave);
+  dom.draftKeepBtn.addEventListener("click", keepDraft);
+  dom.draftDiscardBtn.addEventListener("click", discardDraft);
 
   window.addEventListener("online", () => {
     renderStatus();
@@ -4059,6 +4168,7 @@ function boot() {
   setStatus("statusEngineLoading", null, "active");
   registerServiceWorker();
   modelCacheScan = readModelCacheState();
+  restoreDraft();
   initEngine();
 }
 

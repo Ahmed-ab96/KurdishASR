@@ -1659,6 +1659,31 @@ progress:not([value])::-webkit-progress-value {
   line-height: 1.4;
 }
 
+.draft-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+
+.draft-notice-text {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.draft-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .text-size-glyph {
   font-weight: 800;
   line-height: 1;
