@@ -202,6 +202,10 @@
             <span class="text-size-glyph" id="textSizeGlyph" aria-hidden="true">A</span>
             <span class="sr-only" id="textSizeLabel"></span>
           </button>
+          <button type="button" class="chip-btn icon-only" id="findBtn" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
+            <span class="sr-only" data-i18n="findInTranscript">Search in transcript</span>
+          </button>
           <button type="button" class="chip-btn icon-only" id="copyBtn" disabled>
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 16V6a2 2 0 0 1 2-2h8"/></svg>
             <span class="sr-only" data-i18n="copy">Kopî bike</span>
@@ -234,6 +238,19 @@
           <button type="button" class="btn btn-ghost btn-small" id="draftDiscardBtn" data-i18n="draftDiscard">Discard</button>
           <button type="button" class="btn btn-primary btn-small" id="draftKeepBtn" data-i18n="draftKeep">Keep</button>
         </div>
+      </div>
+      <div class="find-bar" id="findBar" role="search" hidden>
+        <input type="search" class="find-input" id="findInput" autocomplete="off" spellcheck="false" placeholder="Find in transcript…" aria-label="Find text in the transcript" data-i18n-placeholder="findPlaceholder" data-i18n-aria-label="findAria">
+        <span class="find-count" id="findCount" aria-live="polite"></span>
+        <button type="button" class="find-btn" id="findPrevBtn" aria-label="Previous match" data-i18n-aria-label="findPrevAria">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 15 6-6 6 6"/></svg>
+        </button>
+        <button type="button" class="find-btn" id="findNextBtn" aria-label="Next match" data-i18n-aria-label="findNextAria">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <button type="button" class="find-btn" id="findCloseBtn" aria-label="Close search" data-i18n-aria-label="findCloseAria">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12"/><path d="m18 6-12 12"/></svg>
+        </button>
       </div>
       <div class="transcript" id="transcript" dir="ltr" lang="ku" aria-label="Nivîsa axaftinê" data-i18n-aria-label="transcriptAria">
         <p class="transcript-empty">Nivîsa te li vir dê xuya bibe.</p>

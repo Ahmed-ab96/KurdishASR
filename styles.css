@@ -1647,6 +1647,95 @@ progress:not([value])::-webkit-progress-value {
   color: var(--live-text);
 }
 
+.find-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.find-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.find-count {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.find-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.find-btn:hover:not(:disabled) {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.find-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.find-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+mark.find-match {
+  background: var(--gold-soft);
+  color: var(--text);
+  border-radius: 4px;
+}
+
+mark.find-match.is-active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+::highlight(find-match) {
+  background-color: var(--gold-soft, #fbf0ce);
+  color: var(--text);
+}
+
+::highlight(find-active) {
+  background-color: var(--accent, #b83228);
+  color: var(--on-accent, #ffffff);
+}
+
 .transcript[data-size="small"] {
   font-size: 0.98rem;
   line-height: 1.7;
