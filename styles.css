@@ -1178,6 +1178,48 @@ progress:not([value])::-webkit-progress-value {
   opacity: 0.72;
 }
 
+.record-btn.is-paused {
+  filter: saturate(0.6);
+}
+
+.record-pause-btn {
+  position: absolute;
+  inset-inline-end: 6px;
+  bottom: 6px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+
+.record-pause-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.record-pause-icon {
+  display: inline-flex;
+}
+
+.record-pause-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .record-icon {
   display: inline-flex;
 }

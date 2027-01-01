@@ -89,6 +89,9 @@ const dom = {
   recordBtn: $("recordBtn"),
   recordIcon: $("recordIcon"),
   recordLabel: $("recordLabel"),
+  pauseBtn: $("pauseBtn"),
+  pauseBtnIcon: $("pauseBtnIcon"),
+  pauseBtnLabel: $("pauseBtnLabel"),
   timer: $("timer"),
   speakHint: $("speakHint"),
   dropzone: $("dropzone"),
@@ -280,6 +283,7 @@ let fileSeq = 0;
 let toastTimer = null;
 let timerInterval = null;
 let timerStart = 0;
+let timerBase = 0;
 let lastLevelPaint = 0;
 let levelCount = 0;
 const levelHistory = new Array(24).fill(0);
@@ -1022,11 +1026,13 @@ function togglePlayback() {
 function renderRecordPanel() {
   const ready = state.engine === "ready";
   const recording = state.phase === "recording";
+  const paused = state.phase === "paused";
   const preparing = state.phase === "preparing";
   const stopping = state.phase === "stopping";
   const blockedByFile = state.fileJob !== null;
 
   dom.recordBtn.classList.toggle("is-recording", recording);
+  dom.recordBtn.classList.toggle("is-paused", paused);
   dom.recordBtn.classList.toggle("is-preparing", preparing);
   dom.recordBtn.classList.toggle("is-stopping", stopping);
   dom.speakPanel.classList.toggle("is-recording", recording);
@@ -1037,6 +1043,10 @@ function renderRecordPanel() {
     dom.recordIcon.innerHTML = ICONS.stop;
     dom.recordLabel.textContent = t("recordStop");
     dom.recordBtn.setAttribute("aria-label", t("recordStopAria"));
+  } else if (paused) {
+    dom.recordIcon.innerHTML = ICONS.pause;
+    dom.recordLabel.textContent = t("recordPaused");
+    dom.recordBtn.setAttribute("aria-label", t("recordPausedAria"));
   } else if (preparing) {
     dom.recordIcon.innerHTML = ICONS.stop;
     dom.recordLabel.textContent = t("recordCancel");
@@ -1047,6 +1057,19 @@ function renderRecordPanel() {
     dom.recordBtn.setAttribute("aria-label", t("recordStartAria"));
   }
   dom.recordBtn.setAttribute("aria-pressed", String(recording));
+
+  if (dom.pauseBtn) {
+    const rec = state.activeRecording;
+    const showPause = ready && (recording || paused) && rec && !rec.switching && !blockedByFile;
+    dom.pauseBtn.hidden = !showPause;
+    dom.pauseBtn.disabled = !showPause || Boolean(rec && rec.resuming);
+    const pauseLabel = t(paused ? "recordResumeAria" : "recordPauseAria");
+    dom.pauseBtn.setAttribute("aria-label", pauseLabel);
+    dom.pauseBtn.title = pauseLabel;
+    dom.pauseBtn.setAttribute("aria-pressed", String(paused));
+    dom.pauseBtnIcon.innerHTML = paused ? ICONS.play : ICONS.pause;
+    dom.pauseBtnLabel.textContent = t(paused ? "recordResume" : "recordPause");
+  }
   dom.speakHint.textContent = t("speakHint");
 }
 
@@ -1409,14 +1432,28 @@ function pushLevel(level) {
 }
 
 function updateTimer() {
-  const elapsed = Math.max(0, Math.floor((performance.now() - timerStart) / 1000));
+  const elapsed = Math.max(0, Math.floor(timerBase + (performance.now() - timerStart) / 1000));
   dom.timer.textContent = formatClock(elapsed);
 }
 
 function startTimer() {
   stopTimer();
+  timerBase = 0;
   timerStart = performance.now();
   dom.timer.textContent = "00:00";
+  timerInterval = setInterval(updateTimer, 250);
+}
+
+function pauseTimer() {
+  if (!timerInterval) return;
+  timerBase += (performance.now() - timerStart) / 1000;
+  stopTimer();
+  updateTimer();
+}
+
+function resumeTimer() {
+  if (timerInterval) return;
+  timerStart = performance.now();
   timerInterval = setInterval(updateTimer, 250);
 }
 
@@ -1429,6 +1466,7 @@ function stopTimer() {
 
 function resetTimer() {
   stopTimer();
+  timerBase = 0;
   dom.timer.textContent = "00:00";
 }
 
@@ -2307,7 +2345,7 @@ function handleLiveError(statusKey) {
 }
 
 function handleMicChunk(rec, pcm) {
-  if (rec.cancelled || !rec.ready || state.activeRecording !== rec) return;
+  if (rec.cancelled || rec.paused || !rec.ready || state.activeRecording !== rec) return;
   let peak = 0;
   for (let i = 0; i < pcm.length; i++) {
     const v = Math.abs(pcm[i]);
@@ -2504,8 +2542,70 @@ function cancelPendingRecord() {
   renderAll();
 }
 
-function stopRecording() {
+function pauseRecording() {
   if (state.phase !== "recording" || !state.activeRecording) return;
+  const rec = state.activeRecording;
+  if (rec.switching) return;
+  rec.paused = true;
+  if (rec.micHandle) {
+    closeMicrophone(rec.micHandle);
+    rec.micHandle = null;
+  }
+  pauseTimer();
+  resetWaveform();
+  releaseWakeLock();
+  state.phase = "paused";
+  setStatus("recordPaused", null, "neutral");
+  renderAll();
+}
+
+async function resumeRecording() {
+  if (state.phase !== "paused" || !state.activeRecording) return;
+  const rec = state.activeRecording;
+  if (rec.resuming) return;
+  rec.resuming = true;
+  renderAll();
+  try {
+    const handle = await captureMicrophone({
+      raw: true,
+      onChunk: (pcm) => handleMicChunk(rec, pcm),
+      onLevel: (level) => handleMicLevel(rec, level),
+    });
+    if (state.activeRecording !== rec || state.phase !== "paused" || rec.cancelled) {
+      closeMicrophone(handle);
+      return;
+    }
+    rec.micHandle = handle;
+    rec.paused = false;
+    rec.ready = true;
+    state.phase = "recording";
+    resumeTimer();
+    acquireWakeLock();
+    setStatus("listening", null, "active");
+    renderAll();
+  } catch (err) {
+    if (state.activeRecording !== rec) return;
+    rec.finishStatusKey = microphoneErrorCode(err);
+    rec.ready = false;
+    if (rec.micHandle) closeMicrophone(rec.micHandle);
+    rec.micHandle = null;
+    state.phase = "stopping";
+    setStatus(rec.finishStatusKey || "genericError", null, "error");
+    if (worker) worker.postMessage({ type: "stop" });
+    renderAll();
+  } finally {
+    rec.resuming = false;
+    renderAll();
+  }
+}
+
+function onPauseClick() {
+  if (state.phase === "recording") pauseRecording();
+  else if (state.phase === "paused") resumeRecording();
+}
+
+function stopRecording() {
+  if ((state.phase !== "recording" && state.phase !== "paused") || !state.activeRecording) return;
   releaseWakeLock();
   const rec = state.activeRecording;
   rec.ready = false;
@@ -2522,7 +2622,7 @@ function stopRecording() {
 }
 
 function onRecordClick() {
-  if (state.phase === "recording") {
+  if (state.phase === "recording" || state.phase === "paused") {
     stopRecording();
   } else if (state.phase === "preparing") {
     cancelPendingRecord();
@@ -3459,6 +3559,7 @@ function wireEvents() {
   });
 
   dom.recordBtn.addEventListener("click", onRecordClick);
+  dom.pauseBtn.addEventListener("click", onPauseClick);
 
   dom.playbackBtn.addEventListener("click", togglePlayback);
   dom.playbackDownloadBtn.addEventListener("click", downloadLastRecording);
