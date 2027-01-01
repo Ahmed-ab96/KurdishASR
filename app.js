@@ -152,6 +152,7 @@ const dom = {
   historySearchClear: $("historySearchClear"),
   historyFilters: $("historyFilters"),
   historyDownloadAllBtn: $("historyDownloadAllBtn"),
+  historyDownloadDocBtn: $("historyDownloadDocBtn"),
   historyClearAllBtn: $("historyClearAllBtn"),
   historyNote: $("historyNote"),
   historyList: $("historyList"),
@@ -1279,8 +1280,15 @@ function renderActions() {
 function updateHistoryDownloadButton() {
   if (!dom.historyDownloadAllBtn) return;
   const has = state.historyAvailable && state.historyItems.length > 0;
+  const blocked = !has || isBusy();
   dom.historyDownloadAllBtn.hidden = !has;
-  dom.historyDownloadAllBtn.disabled = !has || isBusy();
+  dom.historyDownloadAllBtn.disabled = blocked;
+  if (dom.historyDownloadDocBtn) {
+    dom.historyDownloadDocBtn.hidden = !has;
+    dom.historyDownloadDocBtn.disabled = blocked;
+    dom.historyDownloadDocBtn.setAttribute("aria-label", t("historyDownloadDocAria"));
+    dom.historyDownloadDocBtn.title = t("historyDownloadDocAria");
+  }
 }
 
 function renderMode() {
@@ -3774,6 +3782,56 @@ function downloadHistoryAll() {
   }
 }
 
+function buildHistoryDocHtml() {
+  if (!state.historyItems.length) return "";
+  const uiMeta = LANGUAGES[state.uiLang] || LANGUAGES.kurmanji;
+  const sections = state.historyItems
+    .map((item) => {
+      const lang = speechMeta(item.lang);
+      const heading = `${formatHistoryTime(item.ts)} · ${lang.label}`;
+      const paragraphs = String(item.text || "")
+        .split(/\n+/)
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .map((part) => `<p>${escapeHtmlText(part)}</p>`)
+        .join("");
+      return `<div class="entry" dir="${lang.dir}" lang="${lang.htmlLang}"><h2 dir="auto">${escapeHtmlText(heading)}</h2>${paragraphs}</div>`;
+    })
+    .join("");
+  return (
+    "\ufeff" +
+    `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40" lang="${uiMeta.htmlLang}" dir="${uiMeta.dir}">
+<head>
+<meta charset="utf-8">
+<meta name="ProgId" content="Word.Document">
+<title>Deng</title>
+<style>
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 12pt; line-height: 1.6; }
+p { margin: 0 0 10pt; }
+h2 { font-size: 10pt; color: #666666; font-weight: 600; margin: 0 0 6pt; }
+.entry { margin: 0 0 18pt; }
+</style>
+</head>
+<body>
+${sections}
+</body>
+</html>`
+  );
+}
+
+function downloadHistoryDoc() {
+  if (!state.historyAvailable || !state.historyItems.length || isBusy()) return;
+  try {
+    const html = buildHistoryDocHtml();
+    if (!html) return;
+    downloadFile(html, "application/msword;charset=utf-8", `deng-history-${downloadStamp()}.doc`);
+    showToast(t("historyDocDownloaded"));
+  } catch {
+    showToast(t("historyDocDownloadFailed"), true);
+  }
+}
+
 function clearTranscript() {
   stopSpeech();
   acceptDraft();
@@ -4703,6 +4761,7 @@ function wireEvents() {
     else if (btn.dataset.historyAction === "delete") deleteHistoryEntry(id);
   });
   dom.historyDownloadAllBtn.addEventListener("click", downloadHistoryAll);
+  dom.historyDownloadDocBtn.addEventListener("click", downloadHistoryDoc);
   dom.historyClearAllBtn.addEventListener("click", () => {
     if (!state.historyItems.length) return;
     if (dom.historyClearDialog && typeof dom.historyClearDialog.showModal === "function") {
