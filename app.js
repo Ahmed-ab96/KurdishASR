@@ -172,6 +172,7 @@ const dom = {
   toast: $("toast"),
   toastText: $("toastText"),
   toastAction: $("toastAction"),
+  printSheet: $("printSheet"),
   clearDialog: $("clearDialog"),
   clearCancelBtn: $("clearCancelBtn"),
   clearConfirmBtn: $("clearConfirmBtn"),
@@ -220,6 +221,7 @@ const ICONS = {
   historyAudioShare: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M17 12V5"/><path d="m14.5 7.5 2.5-2.5 2.5 2.5"/></svg>`,
   pushpin: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5Z"/><path d="M12 14v6"/></svg>`,
   tag: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 11V5a1 1 0 0 1 1-1h6l9 9-7 7-9-9Z"/><circle cx="8.5" cy="8.5" r="1.2"/></svg>`,
+  printer: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v6H7z"/></svg>`,
   historyTextDownload: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M12 17v-6"/><path d="m9 14 3 3 3-3"/></svg>`,
   audioRemove: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="m16 9 5 5"/><path d="m21 9-5 5"/></svg>`,
   speaker: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>`,
@@ -3860,6 +3862,45 @@ function downloadDoc() {
 function printTranscript() {
   if (isBusy() || !transcript.hasText()) return;
   if (typeof window.print !== "function") return;
+  document.body.classList.remove("printing-entry");
+  try {
+    window.print();
+  } catch {
+    showToast(t("printFailed"), true);
+  }
+}
+
+function printHistoryEntry(id) {
+  const item = state.historyItems.find((entry) => entry.id === id);
+  if (!item || typeof window.print !== "function") return;
+  const sheet = dom.printSheet;
+  if (!sheet) return;
+  const lang = speechMeta(item.lang);
+  sheet.innerHTML = "";
+  sheet.dir = lang.dir;
+  sheet.lang = lang.htmlLang;
+  if (item.title) {
+    const title = document.createElement("h1");
+    title.className = "print-title";
+    title.dir = "auto";
+    title.textContent = item.title;
+    sheet.appendChild(title);
+  }
+  const meta = document.createElement("p");
+  meta.className = "print-meta";
+  meta.dir = "auto";
+  meta.textContent = `${formatHistoryTime(item.ts)} · ${lang.label}`;
+  sheet.appendChild(meta);
+  const parts = String(item.text || "")
+    .split(/\n+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  for (const part of parts) {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = part;
+    sheet.appendChild(paragraph);
+  }
+  document.body.classList.add("printing-entry");
   try {
     window.print();
   } catch {
@@ -5150,6 +5191,22 @@ function renderHistory() {
     entryDownloadBtn.append(entryDownloadIcon, entryDownloadText);
 
     actions.append(openBtn, copyBtn, shareBtn, entryDownloadBtn, deleteBtn);
+    if (typeof window.print === "function") {
+      const entryPrintBtn = document.createElement("button");
+      entryPrintBtn.type = "button";
+      entryPrintBtn.className = "chip-btn";
+      entryPrintBtn.dataset.historyAction = "print";
+      entryPrintBtn.dataset.historyId = item.id;
+      entryPrintBtn.setAttribute("aria-label", t("historyEntryPrintAria"));
+      entryPrintBtn.title = t("historyEntryPrintAria");
+      const entryPrintIcon = document.createElement("span");
+      entryPrintIcon.setAttribute("aria-hidden", "true");
+      entryPrintIcon.innerHTML = ICONS.printer;
+      const entryPrintText = document.createElement("span");
+      entryPrintText.textContent = t("historyEntryPrint");
+      entryPrintBtn.append(entryPrintIcon, entryPrintText);
+      actions.appendChild(entryPrintBtn);
+    }
     li.append(head, text, actions);
     fragment.appendChild(li);
   }
@@ -5590,6 +5647,7 @@ function wireEvents() {
     else if (btn.dataset.historyAction === "copy") copyHistoryEntry(id);
     else if (btn.dataset.historyAction === "share") shareHistoryEntry(id);
     else if (btn.dataset.historyAction === "download") downloadHistoryEntry(id);
+    else if (btn.dataset.historyAction === "print") printHistoryEntry(id);
     else if (btn.dataset.historyAction === "delete") deleteHistoryEntry(id);
   });
   dom.historyDownloadAllBtn.addEventListener("click", downloadHistoryAll);
@@ -5682,6 +5740,14 @@ function wireEvents() {
     }
   });
   window.addEventListener("pagehide", flushDraftSave);
+  window.addEventListener("afterprint", () => {
+    document.body.classList.remove("printing-entry");
+    if (dom.printSheet) {
+      dom.printSheet.innerHTML = "";
+      dom.printSheet.removeAttribute("dir");
+      dom.printSheet.removeAttribute("lang");
+    }
+  });
   dom.draftKeepBtn.addEventListener("click", keepDraft);
   dom.draftDiscardBtn.addEventListener("click", discardDraft);
 

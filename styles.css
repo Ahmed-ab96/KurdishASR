@@ -2267,6 +2267,10 @@ mark.find-match.is-active {
 
 /* Print: only the transcript */
 
+.print-sheet {
+  display: none;
+}
+
 @media print {
   @page {
     margin: 16mm;
@@ -2344,6 +2348,33 @@ mark.find-match.is-active {
   .transcript mark.find-match {
     background: transparent !important;
     color: #000000 !important;
+  }
+
+  body.printing-entry .app-main {
+    display: none !important;
+  }
+
+  body.printing-entry .print-sheet {
+    display: block !important;
+    color: #000000 !important;
+    font-size: 12pt !important;
+    line-height: 1.7 !important;
+  }
+
+  .print-sheet .print-title {
+    margin: 0 0 4pt !important;
+    font-size: 14pt !important;
+    font-weight: 700 !important;
+  }
+
+  .print-sheet .print-meta {
+    margin: 0 0 12pt !important;
+    color: #444444 !important;
+    font-size: 10pt !important;
+  }
+
+  .print-sheet p {
+    margin: 0 0 10pt !important;
   }
 }
 
