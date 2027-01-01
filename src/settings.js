@@ -1,4 +1,5 @@
-import { LANGUAGES, SPEECH_LANGUAGES, SPEECH_MODELS } from "../languages.js";
+import { LANGUAGES } from "../i18n.js";
+import { SPEECH_LANGUAGES, SPEECH_MODELS } from "../languages.js";
 import {
   speechMeta,
   state,

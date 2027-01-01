@@ -1,4 +1,4 @@
-import { LANGUAGES } from "../languages.js";
+import { LANGUAGES } from "../i18n.js";
 import { recordSpeechLanguageUse, speechMeta, state } from "./state.js";
 import {
   STORE_HISTORY_ENABLED,
