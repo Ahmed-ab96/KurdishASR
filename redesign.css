@@ -64,7 +64,7 @@
 /* The open button's overlay makes the whole card tappable. It stays unpositioned so the overlay fills the card */
 .history-card .history-item-actions [data-history-action="open"] { position: static; transform: none; }
 [data-history-action="open"]::after { content: ""; position: absolute; inset: 0; border-radius: 18px; }
-.history-card .history-item-actions [data-history-action="copy"], .history-card .history-item-actions [data-history-action="delete"] { position: relative; z-index: 1; }
+.history-card .history-item-actions [data-history-action]:not([data-history-action="open"]) { position: relative; z-index: 1; }
 .app-footer { border-top: 1px solid var(--line); padding-top: 14px; text-align: center; font-size: 0.78rem; }
 
 @media (prefers-reduced-motion: reduce) {
