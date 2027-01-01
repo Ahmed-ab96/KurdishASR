@@ -4786,6 +4786,24 @@ function formatHistoryTime(ts) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+function historyDayKey(ts) {
+  const date = new Date(ts);
+  if (Number.isNaN(date.getTime())) return "unknown";
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+}
+
+function historyDayLabel(ts) {
+  const date = new Date(ts);
+  if (Number.isNaN(date.getTime())) return "";
+  const today = new Date();
+  const startOfDay = (value) =>
+    new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const diffDays = Math.round((startOfDay(today) - startOfDay(date)) / 86400000);
+  if (diffDays === 0) return t("historyDayToday");
+  if (diffDays === 1) return t("historyDayYesterday");
+  return formatHistoryTime(ts).slice(0, 10);
+}
+
 function formatTotalDuration(seconds) {
   const total = Math.max(0, Math.round(Number(seconds) || 0));
   const hours = Math.floor(total / 3600);
@@ -5140,7 +5158,29 @@ function renderHistory() {
   dom.historyEmpty.hidden = true;
 
   const fragment = document.createDocumentFragment();
+  let lastHeaderKey = null;
   for (const item of visible) {
+    let headerKey;
+    let headerLabel;
+    if (item.pinned === true) {
+      headerKey = "pinned";
+      headerLabel = t("historyPinnedGroup");
+    } else {
+      headerKey = `day:${historyDayKey(item.ts)}`;
+      headerLabel = historyDayLabel(item.ts);
+    }
+    if (headerKey !== lastHeaderKey) {
+      lastHeaderKey = headerKey;
+      const headerItem = document.createElement("li");
+      headerItem.className = "history-day-header";
+      const headerLabelEl = document.createElement("span");
+      headerLabelEl.className = "history-day-label";
+      headerLabelEl.setAttribute("role", "heading");
+      headerLabelEl.setAttribute("aria-level", "3");
+      headerLabelEl.textContent = headerLabel;
+      headerItem.appendChild(headerLabelEl);
+      fragment.appendChild(headerItem);
+    }
     const lang = speechMeta(item.lang);
     const li = document.createElement("li");
     li.className = "history-item";

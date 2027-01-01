@@ -2061,6 +2061,27 @@ mark.find-match.is-active {
   background: var(--accent-soft);
 }
 
+.history-day-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 0;
+}
+
+.history-day-header::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.history-day-label {
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
 .history-select-toggle {
   flex: none;
   display: inline-flex;
