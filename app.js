@@ -195,6 +195,7 @@ const state = {
   activeModel: null,
   modelsScanned: false,
   lidLoaded: false,
+  playbackRecordingId: null,
   autoLangEnabled: readStore(STORE_AUTO_LANG) !== "0",
   phase: "idle", // idle | preparing | recording | stopping
   status: { key: "statusEngineLoading", vars: null, tone: "active" },
@@ -224,6 +225,7 @@ let detectSeq = 0;
 let recordSeq = 0;
 let playbackUrl = null;
 let playbackBlob = null;
+let playbackActiveWord = null;
 let fileSeq = 0;
 let toastTimer = null;
 let timerInterval = null;
@@ -436,6 +438,38 @@ const transcript = {
   },
 };
 
+function isSeekableWord(word) {
+  return Boolean(
+    word &&
+      state.playbackRecordingId !== null &&
+      playbackUrl !== null &&
+      word.recording === state.playbackRecordingId &&
+      typeof word.start === "number" &&
+      Number.isFinite(word.start),
+  );
+}
+
+function appendCommittedWords(parent, words) {
+  let first = true;
+  for (const word of words || []) {
+    if (!isWord(word) || isBreakWord(word)) continue;
+    if (!first && !word.join) parent.appendChild(document.createTextNode(" "));
+    if (isSeekableWord(word)) {
+      const span = document.createElement("span");
+      span.className = "word word-seek";
+      span.dataset.wordStart = String(word.start);
+      if (typeof word.end === "number" && Number.isFinite(word.end)) {
+        span.dataset.wordEnd = String(word.end);
+      }
+      span.textContent = word.text;
+      parent.appendChild(span);
+    } else {
+      parent.appendChild(document.createTextNode(word.text));
+    }
+    first = false;
+  }
+}
+
 function appendWords(parent, words, kind, leadingSpace) {
   let first = true;
   for (const word of words || []) {
@@ -483,7 +517,7 @@ function renderTranscript() {
   visibleParagraphs.forEach((paragraph, index) => {
     const p = document.createElement("p");
     p.className = "transcript-paragraph";
-    appendWords(p, paragraph, "committed", false);
+    appendCommittedWords(p, paragraph);
     const isLast = index === visibleParagraphs.length - 1;
     if (isLast && hasPartial && !partialInNewParagraph) {
       const lastWord = paragraph[paragraph.length - 1];
@@ -785,7 +819,64 @@ function buildWavBlob(chunks) {
   return new Blob([buffer], { type: "audio/wav" });
 }
 
+function clearPlaybackHighlight() {
+  if (playbackActiveWord) {
+    playbackActiveWord.classList.remove("is-playing");
+    playbackActiveWord = null;
+  }
+}
+
+function updatePlaybackHighlight() {
+  const audio = dom.playbackAudio;
+  if (!audio || audio.paused || audio.ended || playbackUrl === null) {
+    clearPlaybackHighlight();
+    return;
+  }
+  const t = audio.currentTime;
+  let active = null;
+  for (const span of dom.transcript.querySelectorAll(".word-seek")) {
+    const start = Number(span.dataset.wordStart);
+    if (!Number.isFinite(start) || start > t) continue;
+    const endRaw = Number(span.dataset.wordEnd);
+    const end = Number.isFinite(endRaw) ? endRaw : start + 0.4;
+    if (t >= start && t < end) {
+      active = span;
+      break;
+    }
+  }
+  if (active === playbackActiveWord) return;
+  clearPlaybackHighlight();
+  if (active) {
+    active.classList.add("is-playing");
+    playbackActiveWord = active;
+  }
+}
+
+function seekPlaybackTo(seconds) {
+  if (playbackUrl === null) return;
+  const audio = dom.playbackAudio;
+  try {
+    audio.currentTime = seconds;
+  } catch {
+    return;
+  }
+  const attempt = audio.play();
+  if (attempt && typeof attempt.catch === "function") attempt.catch(() => renderPlayback());
+}
+
+function onTranscriptWordClick(event) {
+  if (state.editing || playbackUrl === null) return;
+  const span = event.target.closest(".word-seek");
+  if (!span || !dom.transcript.contains(span)) return;
+  const start = Number(span.dataset.wordStart);
+  if (!Number.isFinite(start)) return;
+  seekPlaybackTo(Math.max(0, start));
+}
+
 function hidePlayback() {
+  clearPlaybackHighlight();
+  const hadRecording = state.playbackRecordingId !== null;
+  state.playbackRecordingId = null;
   if (dom.playbackAudio) {
     dom.playbackAudio.pause();
     dom.playbackAudio.removeAttribute("src");
@@ -798,15 +889,17 @@ function hidePlayback() {
   playbackBlob = null;
   if (dom.playbackProgress) dom.playbackProgress.value = 0;
   renderPlayback();
+  if (hadRecording) renderTranscript();
 }
 
-function setupPlayback(chunks) {
+function setupPlayback(chunks, recordingId = null) {
   hidePlayback();
   const total = chunks ? chunks.reduce((sum, chunk) => sum + chunk.length, 0) : 0;
   if (!chunks || !total) return;
   try {
     playbackBlob = buildWavBlob(chunks);
     playbackUrl = URL.createObjectURL(playbackBlob);
+    state.playbackRecordingId = recordingId;
     dom.playbackAudio.src = playbackUrl;
     dom.playbackAudio.load();
     renderPlayback();
@@ -1318,7 +1411,7 @@ function onWorkerMessage(event) {
         if (!rec || rec.sid !== m.sid) return;
       }
     }
-    handleEvents(m.ev);
+    handleEvents(m.ev, m.sid);
     return;
   }
 
@@ -1353,7 +1446,7 @@ function onWorkerMessage(event) {
     state.activeRecording = null;
     resetTimer();
     resetWaveform();
-    setupPlayback(rec ? rec.chunks : null);
+    setupPlayback(rec ? rec.chunks : null, rec ? rec.sid : null);
     renderAll();
     renderTranscript();
     saveCompletedTranscript(rec && rec.baselineText ? rec.baselineText : "");
@@ -1988,18 +2081,25 @@ function ensureModel() {
 
 // ---------- Live transcription ----------
 
-function handleEvents(events) {
+function handleEvents(events, sid) {
   if (!Array.isArray(events)) return;
+  const recording = sid === undefined ? null : sid;
+  const tag = (words) => {
+    for (const word of words || []) {
+      if (isWord(word)) word.recording = recording;
+    }
+    return words;
+  };
   for (const event of events) {
     if (!event || !event.type) continue;
     if (event.type === "commit") {
-      transcript.commitWords(event.words || []);
+      transcript.commitWords(tag(event.words || []));
       transcript.clearPartial();
     } else if (event.type === "replace") {
-      transcript.replaceWords(event.words || []);
+      transcript.replaceWords(tag(event.words || []));
       transcript.clearPartial();
     } else if (event.type === "partial") {
-      transcript.setPartial(event.open || [], event.tail || []);
+      transcript.setPartial(tag(event.open || []), tag(event.tail || []));
     }
   }
   renderTranscript();
@@ -2972,16 +3072,21 @@ function wireEvents() {
   dom.playbackBtn.addEventListener("click", togglePlayback);
   dom.playbackDownloadBtn.addEventListener("click", downloadLastRecording);
   dom.playbackAudio.addEventListener("play", renderPlayback);
-  dom.playbackAudio.addEventListener("pause", renderPlayback);
+  dom.playbackAudio.addEventListener("pause", () => {
+    renderPlayback();
+    clearPlaybackHighlight();
+  });
   dom.playbackAudio.addEventListener("ended", () => {
     dom.playbackAudio.currentTime = 0;
     renderPlayback();
+    clearPlaybackHighlight();
   });
   dom.playbackAudio.addEventListener("timeupdate", () => {
     const duration = dom.playbackAudio.duration;
     const ratio =
       Number.isFinite(duration) && duration > 0 ? dom.playbackAudio.currentTime / duration : 0;
     dom.playbackProgress.value = clamp(ratio, 0, 1);
+    updatePlaybackHighlight();
   });
   dom.playbackAudio.addEventListener("loadedmetadata", renderPlayback);
 
@@ -3046,6 +3151,7 @@ function wireEvents() {
   });
   dom.transcript.addEventListener("paste", onTranscriptPaste);
   dom.transcript.addEventListener("keydown", onTranscriptKeydown);
+  dom.transcript.addEventListener("click", onTranscriptWordClick);
 
   dom.clearBtn.addEventListener("click", () => {
     if (isBusy() || !transcript.hasText()) return;

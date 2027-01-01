@@ -1582,6 +1582,22 @@ progress:not([value])::-webkit-progress-value {
   color: var(--muted);
 }
 
+.word-seek {
+  padding: 1px 3px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.word-seek:hover {
+  background: var(--surface-2);
+}
+
+.word-seek.is-playing {
+  background: var(--live-bg);
+  color: var(--live-text);
+}
+
 /* History */
 
 .history-card {
