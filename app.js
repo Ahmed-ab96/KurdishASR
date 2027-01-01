@@ -4466,7 +4466,11 @@ function renderHistory() {
     ? orderedItems.filter((item) => item.lang === state.historyLangFilter)
     : orderedItems;
   const visible = query
-    ? filtered.filter((item) => item.text.toLowerCase().includes(query))
+    ? filtered.filter(
+        (item) =>
+          item.text.toLowerCase().includes(query) ||
+          (typeof item.title === "string" && item.title.toLowerCase().includes(query)),
+      )
     : filtered;
   if (!visible.length) {
     dom.historyList.hidden = true;
