@@ -58,7 +58,7 @@ History is **off by default**. In the History card, turn on **Keep history on th
 - Each entry keeps its timestamp and speech language, and can be copied, shared (device share sheet with a copy fallback), opened back into the transcript area (with the matching direction), or deleted individually.
 - **Delete all** removes every saved entry after confirmation.
 - **Download all** writes every saved entry into one `deng-history-<date>.txt` file, each headed by its date, time and speech-language name and separated by blank lines; a toast confirms the download, and the button waits while the transcript is busy.
-- When history is on, the decoded 16 kHz WAV audio of a live recording or an uploaded file is kept alongside its saved entry in IndexedDB (`kstt-audio-v1`), and the entry shows a small play/pause control that plays it back plus a download action that saves it as `deng-<date>.wav`. Entries without audio show neither control; deleting an entry or Delete all frees its stored audio, and entries trimmed past the 50-entry cap lose theirs too.
+- When history is on, the decoded 16 kHz WAV audio of a live recording or an uploaded file is kept alongside its saved entry in IndexedDB (`kstt-audio-v1`), and the entry shows a small play/pause control that plays it back plus a download action that saves it as `deng-<date>.wav`. Entries with audio also show their recording length as mm:ss beside the timestamp; entries without audio, and older entries saved before durations were recorded, show neither the length nor the audio controls. Deleting an entry or Delete all frees its stored audio, and entries trimmed past the 50-entry cap lose theirs too.
 - Turning history off stops saving new transcripts; existing entries remain until you delete them.
 - When there are saved entries, a search field and a row of language filter chips (All plus each language present in the saved entries) sit above the list: the search matches the text case-insensitively in any script and the chips narrow by spoken language, both together. Clearing the query or choosing All shows every entry again, a translated message appears when nothing matches, a small clear button inside the field empties it in one tap when there is a query, and both filters reset when history is emptied.
 
@@ -90,7 +90,7 @@ The **Share** button in the transcript actions opens the device's share sheet wi
 4. If the app shell is cached but the chosen language's model was never downloaded, opening offline shows the localized “connect once” message and disables file/record until a connection is available.
 5. Browser storage can be cleared by the user or the OS; one online visit is then needed to restore the caches.
 
-The service worker uses relative paths and a versioned shell cache (`kstt-shell-v44`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
+The service worker uses relative paths and a versioned shell cache (`kstt-shell-v45`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
 
 ## Running locally
 

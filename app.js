@@ -3236,8 +3236,15 @@ async function pruneEntryAudio() {
   }
 }
 
+function wavDurationSeconds(blob) {
+  if (!blob || typeof blob.size !== "number") return 0;
+  const frames = Math.max(0, (blob.size - 44) / 2);
+  return frames / 16000;
+}
+
 function saveEntryAudioBlob(entryId, blob) {
   if (!entryId || !blob) return;
+  const seconds = Math.round(wavDurationSeconds(blob));
   putEntryAudio(entryId, blob)
     .then(() => {
       const item = state.historyItems.find((entry) => entry.id === entryId);
@@ -3247,6 +3254,7 @@ function saveEntryAudioBlob(entryId, blob) {
       }
       if (item.hasAudio === true) return;
       item.hasAudio = true;
+      if (seconds > 0) item.audioDuration = seconds;
       persistHistory();
       renderHistory();
     })
@@ -3369,6 +3377,12 @@ function loadHistoryItems() {
         ts: item.ts,
         lang: validSpeechLang(item.lang) || "kurmanji",
         hasAudio: item.hasAudio === true,
+        audioDuration:
+          typeof item.audioDuration === "number" &&
+          Number.isFinite(item.audioDuration) &&
+          item.audioDuration > 0
+            ? item.audioDuration
+            : null,
         text: item.text.trim(),
       }))
       .slice(0, MAX_HISTORY);
@@ -3505,6 +3519,18 @@ function renderHistory() {
     time.dateTime = new Date(item.ts).toISOString();
     time.textContent = formatHistoryTime(item.ts);
     meta.append(langTag, time);
+    if (
+      item.hasAudio === true &&
+      typeof item.audioDuration === "number" &&
+      Number.isFinite(item.audioDuration) &&
+      item.audioDuration > 0
+    ) {
+      const duration = document.createElement("span");
+      duration.className = "history-duration";
+      duration.dir = "ltr";
+      duration.textContent = formatClock(Math.round(item.audioDuration));
+      meta.appendChild(duration);
+    }
     head.appendChild(meta);
 
     const text = document.createElement("p");
