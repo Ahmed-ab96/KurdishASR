@@ -11,10 +11,25 @@ import {
 const STORE_THEME = "kstt-theme";
 const STORE_UI_LANG = "kstt-ui-lang";
 const STORE_SPEECH_LANG = "kstt-speech-lang";
+const STORE_AUTO_LANG = "kstt-auto-lang";
 const STORE_HISTORY_ENABLED = "kstt-history-enabled";
 const HISTORY_KEY = "kstt-history-v1";
 const MAX_HISTORY = 50;
 const THEMES = ["system", "light", "dark"];
+const LID_MODEL_URL =
+  "https://huggingface.co/TelegramMessenger/TinyASR/resolve/688bb321efd4609a4ff1378647faba0a6ce4e48e/models/tinylid.bin.gz";
+const LID_MODEL_CACHE = "kstt-model-tinylid-v1";
+const LID_MAX_SAMPLES = 30 * 16000;
+// Seconds of audio heard before each language check, and how sure tinyasr's tinylid must be to switch.
+const LID_CHECKS = [
+  [2.5, 0.8],
+  [6, 0.7],
+  [12, 0.6],
+  [20, 0.6],
+];
+const LID_CANDIDATES = Array.from(
+  new Set(SPEECH_LANGUAGES.map((language) => language.code.split("-")[0].toLowerCase())),
+).join(",");
 
 const VENDOR_BASE = new URL("./vendor/tinyasr/", import.meta.url);
 const WORKER_URL = new URL("./engine/tinyasr-worker.js", import.meta.url);
@@ -28,6 +43,8 @@ const dom = {
   themeIcon: $("themeIcon"),
   uiLangGroup: $("uiLangGroup"),
   speechLangSelect: $("speechLangSelect"),
+  speechLangName: $("speechLangName"),
+  autoLangToggle: $("autoLangToggle"),
   modelCard: $("modelCard"),
   modelTitle: $("modelTitle"),
   modelBadge: $("modelBadge"),
@@ -37,6 +54,15 @@ const dom = {
   modelProgress: $("modelProgress"),
   modelProgressText: $("modelProgressText"),
   modelActionBtn: $("modelActionBtn"),
+  modelsCard: $("modelsCard"),
+  modelsTotal: $("modelsTotal"),
+  modelsFlag: $("modelsFlag"),
+  modelsList: $("modelsList"),
+  modelsEmpty: $("modelsEmpty"),
+  modelDeleteDialog: $("modelDeleteDialog"),
+  modelDeleteBody: $("modelDeleteBody"),
+  modelDeleteCancelBtn: $("modelDeleteCancelBtn"),
+  modelDeleteConfirmBtn: $("modelDeleteConfirmBtn"),
   modeToggleBtn: $("modeToggleBtn"),
   modeSwitchIcon: $("modeSwitchIcon"),
   modeSwitchLabel: $("modeSwitchLabel"),
@@ -63,6 +89,8 @@ const dom = {
   transcript: $("transcript"),
   copyBtn: $("copyBtn"),
   downloadBtn: $("downloadBtn"),
+  downloadSrtBtn: $("downloadSrtBtn"),
+  shareBtn: $("shareBtn"),
   clearBtn: $("clearBtn"),
   editBtn: $("editBtn"),
   editIcon: $("editIcon"),
@@ -72,6 +100,7 @@ const dom = {
   clearCancelBtn: $("clearCancelBtn"),
   clearConfirmBtn: $("clearConfirmBtn"),
   historyToggle: $("historyToggle"),
+  historySearch: $("historySearch"),
   historyClearAllBtn: $("historyClearAllBtn"),
   historyNote: $("historyNote"),
   historyList: $("historyList"),
@@ -119,7 +148,7 @@ function writeStore(key, value) {
 }
 
 function validUiLang(value) {
-  return value === "kurmanji" || value === "sorani" ? value : null;
+  return value === "kurmanji" || value === "sorani" || value === "english" ? value : null;
 }
 
 function validSpeechLang(value) {
@@ -148,6 +177,9 @@ const state = {
   modelError: "modelFailed",
   modelCache: {},
   activeModel: null,
+  modelsScanned: false,
+  lidLoaded: false,
+  autoLangEnabled: readStore(STORE_AUTO_LANG) !== "0",
   phase: "idle", // idle | preparing | recording | stopping
   status: { key: "statusEngineLoading", vars: null, tone: "active" },
   pendingRecord: null,
@@ -157,6 +189,7 @@ const state = {
   historyAvailable: true,
   historyEnabled: readStore(STORE_HISTORY_ENABLED) === "1",
   historyItems: [],
+  historyQuery: "",
   editing: false,
   editBaseline: "",
 };
@@ -167,6 +200,12 @@ let pendingInit = null;
 let initAssets = null;
 let modelPromise = null;
 let modelCacheScan = null;
+let pendingModelDelete = null;
+let lidPromise = null;
+let pendingLidLoad = null;
+let pendingDetect = null;
+let detectSeq = 0;
+let recordSeq = 0;
 let fileSeq = 0;
 let toastTimer = null;
 let timerInterval = null;
@@ -534,6 +573,9 @@ function applyStaticI18n() {
   document.querySelectorAll("[data-i18n-title]").forEach((el) => {
     el.title = t(el.dataset.i18nTitle);
   });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  });
 }
 
 function applyLanguage(options = {}) {
@@ -561,8 +603,16 @@ function setUiLanguage(lang) {
 }
 
 function setSpeechLanguage(lang) {
-  if (!validSpeechLang(lang) || state.speechLang === lang || isBusy()) return;
+  if (!validSpeechLang(lang) || state.speechLang === lang) return;
+  const rec = state.activeRecording;
+  const live = state.phase === "recording" && rec && !rec.switching;
+  if (!live && isBusy()) return;
   if (state.model === "downloading" || state.model === "loading") return;
+  if (live) {
+    rec.manual = true;
+    applyRecordingLanguage(rec, lang, false);
+    return;
+  }
   state.speechLang = lang;
   writeStore(STORE_SPEECH_LANG, state.speechLang);
   renderControls();
@@ -635,9 +685,13 @@ function renderActions() {
   const hasText = transcript.hasText();
   dom.copyBtn.disabled = blocked || !hasText;
   dom.downloadBtn.disabled = blocked || !hasText;
+  dom.downloadSrtBtn.disabled = blocked || !hasText;
+  dom.shareBtn.disabled = blocked || !hasText;
   dom.clearBtn.disabled = blocked || !hasText;
   dom.copyBtn.setAttribute("aria-label", t("copyAria"));
   dom.downloadBtn.setAttribute("aria-label", t("downloadAria"));
+  dom.downloadSrtBtn.setAttribute("aria-label", t("downloadSrtAria"));
+  dom.shareBtn.setAttribute("aria-label", t("shareAria"));
   dom.clearBtn.setAttribute("aria-label", t("clearAria"));
   renderEditButton();
 }
@@ -716,11 +770,19 @@ function renderSpeechOptions() {
     if (option) option.textContent = speechOptionText(language);
   }
   dom.speechLangSelect.value = state.speechLang;
+  const rec = state.activeRecording;
+  const live = state.phase === "recording" && rec && !rec.switching;
   dom.speechLangSelect.disabled =
     state.engine !== "ready" ||
-    isBusy() ||
     state.model === "downloading" ||
-    state.model === "loading";
+    state.model === "loading" ||
+    (isBusy() && !live);
+  const current = speechMeta(state.speechLang);
+  if (dom.speechLangName) {
+    dom.speechLangName.textContent = current.label;
+    dom.speechLangName.lang = current.htmlLang;
+    dom.speechLangName.dir = current.dir;
+  }
 }
 
 function renderControls() {
@@ -731,6 +793,10 @@ function renderControls() {
     btn.setAttribute("aria-pressed", String(btn.dataset.uiLang === state.uiLang));
   });
   renderSpeechOptions();
+  const rec = state.activeRecording;
+  const live = state.phase === "recording" && rec && !rec.switching;
+  dom.autoLangToggle.checked = state.autoLangEnabled;
+  dom.autoLangToggle.disabled = state.engine !== "ready" || (isBusy() && !live);
   dom.uiLangGroup.setAttribute("aria-label", t("interfaceLangAria"));
 
   dom.modeToggleBtn.disabled = busy;
@@ -798,6 +864,93 @@ function renderModelCard() {
   }
 }
 
+function formatModelSize(bytes) {
+  return t("modelsSize", { mb: Math.max(1, Math.round(bytes / 1e6)) });
+}
+
+function modelLanguageNames(model) {
+  return model.languages.map((language) => language.label).join(", ");
+}
+
+function renderModelsCard() {
+  if (!dom.modelsCard) return;
+  const visible = state.modelsScanned;
+  dom.modelsCard.hidden = !visible;
+  if (!visible) return;
+
+  const downloaded = Object.values(SPEECH_MODELS).filter(
+    (model) => state.modelCache[model.id] === true,
+  );
+  const totalBytes = downloaded.reduce((sum, model) => sum + model.bytes, 0);
+  dom.modelsTotal.textContent = t("modelsUsed", { size: formatModelSize(totalBytes) });
+
+  const currentModel = SPEECH_MODELS[speechMeta(state.speechLang).model];
+  const needsDownload = state.modelCache[currentModel.id] !== true;
+  dom.modelsFlag.hidden = !needsDownload;
+  dom.modelsFlag.removeAttribute("data-tone");
+  dom.modelsFlag.textContent = "";
+  if (needsDownload) {
+    dom.modelsFlag.dataset.tone = "warn";
+    dom.modelsFlag.textContent = t("modelsNeedsDownload", {
+      lang: speechMeta(state.speechLang).label,
+      mb: Math.max(1, Math.round(currentModel.bytes / 1e6)),
+    });
+  }
+
+  dom.modelsEmpty.hidden = downloaded.length > 0;
+  dom.modelsList.hidden = downloaded.length === 0;
+  dom.modelsList.innerHTML = "";
+  if (!downloaded.length) return;
+
+  const blocked =
+    isBusy() ||
+    state.engine !== "ready" ||
+    state.model === "downloading" ||
+    state.model === "loading";
+  const fragment = document.createDocumentFragment();
+  for (const model of downloaded) {
+    const li = document.createElement("li");
+    li.className = "models-item";
+
+    const body = document.createElement("div");
+    body.className = "models-item-body";
+    const names = document.createElement("div");
+    names.className = "models-item-languages";
+    model.languages.forEach((language, index) => {
+      if (index) names.appendChild(document.createTextNode(" · "));
+      const name = document.createElement("span");
+      name.textContent = language.label;
+      name.lang = language.htmlLang;
+      name.dir = language.dir;
+      names.appendChild(name);
+    });
+    const meta = document.createElement("div");
+    meta.className = "models-item-meta";
+    const size = document.createElement("span");
+    size.className = "models-item-size";
+    size.textContent = formatModelSize(model.bytes);
+    meta.appendChild(size);
+    if (model.languages.length > 1) {
+      const shared = document.createElement("span");
+      shared.className = "models-item-shared";
+      shared.textContent = t("modelsShared", { count: model.languages.length });
+      meta.appendChild(shared);
+    }
+    body.append(names, meta);
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "chip-btn chip-danger";
+    deleteBtn.dataset.modelDelete = model.id;
+    deleteBtn.disabled = blocked;
+    deleteBtn.setAttribute("aria-label", t("modelDeleteAria", { langs: modelLanguageNames(model) }));
+    deleteBtn.textContent = t("modelDelete");
+    li.append(body, deleteBtn);
+    fragment.appendChild(li);
+  }
+  dom.modelsList.appendChild(fragment);
+}
+
 function renderFileProgress() {
   const job = state.fileJob;
   dom.dropzone.hidden = job !== null;
@@ -840,6 +993,7 @@ function renderFileProgress() {
 function renderAll() {
   renderControls();
   renderModelCard();
+  renderModelsCard();
   renderFileProgress();
   renderStatus();
   renderThemeButtonOnly();
@@ -952,9 +1106,28 @@ function onWorkerMessage(event) {
     state.engine = "ready";
     state.engineError = null;
     state.activeModel = null;
+    state.lidLoaded = false;
     pendingInitResolve();
     renderAll();
     refreshIdleStatus();
+    return;
+  }
+
+  if (m.type === "lid-ready") {
+    if (pendingLidLoad) {
+      const pending = pendingLidLoad;
+      pendingLidLoad = null;
+      pending.resolve(Boolean(m.ok));
+    }
+    return;
+  }
+
+  if (m.type === "detected") {
+    if (pendingDetect && pendingDetect.id === m.id) {
+      const pending = pendingDetect;
+      pendingDetect = null;
+      pending.resolve(m.ok ? { lang: m.lang, p: Number(m.p) || 0 } : null);
+    }
     return;
   }
 
@@ -1000,8 +1173,12 @@ function onWorkerMessage(event) {
   if (m.type === "events") {
     if (m.id !== undefined) {
       if (!state.fileJob || state.fileJob.id !== m.id) return;
-    } else if (state.phase !== "recording" && state.phase !== "stopping") {
-      return;
+    } else {
+      if (state.phase !== "recording" && state.phase !== "stopping") return;
+      if (m.sid !== undefined) {
+        const rec = state.activeRecording;
+        if (!rec || rec.sid !== m.sid) return;
+      }
     }
     handleEvents(m.ev);
     return;
@@ -1124,6 +1301,17 @@ function closeWorker() {
     pendingModel = null;
     pending.reject(Object.assign(new Error("worker restarted"), { code: "engine" }));
   }
+  if (pendingLidLoad) {
+    const pending = pendingLidLoad;
+    pendingLidLoad = null;
+    pending.resolve(false);
+  }
+  if (pendingDetect) {
+    const pending = pendingDetect;
+    pendingDetect = null;
+    pending.resolve(null);
+  }
+  state.lidLoaded = false;
   rejectInit(Object.assign(new Error("worker restarted"), { code: "engine" }));
   if (worker) {
     worker.terminate();
@@ -1207,11 +1395,296 @@ async function readModelCacheState() {
     present[id] = cached;
   }
   state.modelCache = present;
+  state.modelsScanned = true;
   if (state.model === "checking") {
     state.model = present[speechMeta(state.speechLang).model] ? "cached" : "missing";
   }
   renderAll();
   refreshIdleStatus();
+}
+
+function openModelDeleteDialog(modelId) {
+  const model = SPEECH_MODELS[modelId];
+  if (!model || isBusy() || state.model === "downloading" || state.model === "loading") return;
+  pendingModelDelete = modelId;
+  dom.modelDeleteBody.textContent = t("modelDeleteBody", {
+    langs: modelLanguageNames(model),
+    size: formatModelSize(model.bytes),
+  });
+  if (dom.modelDeleteDialog && typeof dom.modelDeleteDialog.showModal === "function") {
+    dom.modelDeleteDialog.showModal();
+  } else if (window.confirm(`${t("modelDeleteTitle")} ${dom.modelDeleteBody.textContent}`)) {
+    confirmModelDelete();
+  } else {
+    pendingModelDelete = null;
+  }
+}
+
+function confirmModelDelete() {
+  const modelId = pendingModelDelete;
+  pendingModelDelete = null;
+  if (modelId) deleteModel(modelId);
+}
+
+async function deleteModel(modelId) {
+  const model = SPEECH_MODELS[modelId];
+  if (!model) return;
+  try {
+    if ("caches" in window) await caches.delete(model.cache);
+  } catch {
+    // Cache storage can be unavailable; the file then stays on the device.
+  }
+  state.modelCache[modelId] = false;
+  if (speechMeta(state.speechLang).model === modelId) state.model = "missing";
+  if (state.activeModel === modelId) {
+    closeWorker();
+    state.activeModel = null;
+    state.engine = "loading";
+    try {
+      await spawnWorker();
+    } catch {
+      state.engine = "error";
+      state.engineError = "statusEngineFailed";
+    }
+  }
+  renderAll();
+  refreshIdleStatus();
+  showToast(t("modelDeleted"));
+}
+
+async function getLidModelBuffer() {
+  try {
+    if ("caches" in window) {
+      const names = await caches.keys();
+      if (names.includes(LID_MODEL_CACHE)) {
+        const cache = await caches.open(LID_MODEL_CACHE);
+        const hit = await cache.match(LID_MODEL_URL);
+        if (hit) return await hit.arrayBuffer();
+      }
+    }
+  } catch {
+    // fall through to the network
+  }
+  if (navigator.onLine === false) return null;
+  const response = await fetch(LID_MODEL_URL, { mode: "cors", credentials: "omit" });
+  if (!response.ok) throw new Error(`tinylid download failed: ${response.status}`);
+  const buffer = await response.arrayBuffer();
+  try {
+    if ("caches" in window) {
+      const cache = await caches.open(LID_MODEL_CACHE);
+      await cache.put(
+        LID_MODEL_URL,
+        new Response(new Blob([buffer]), {
+          headers: {
+            "Content-Type": "application/gzip",
+            "Content-Length": String(buffer.byteLength),
+          },
+        }),
+      );
+    }
+  } catch {
+    // detection can still run from memory when the download cannot be cached
+  }
+  return buffer;
+}
+
+function loadLidInWorker(raw) {
+  return new Promise((resolve) => {
+    if (!worker) {
+      resolve(false);
+      return;
+    }
+    pendingLidLoad = { resolve };
+    try {
+      const copy = raw.slice(0);
+      worker.postMessage({ type: "lid-model", buffer: copy }, [copy]);
+    } catch {
+      pendingLidLoad = null;
+      resolve(false);
+    }
+  });
+}
+
+function ensureLidLoaded() {
+  if (!worker || state.engine !== "ready") return Promise.resolve(false);
+  if (state.lidLoaded) return Promise.resolve(true);
+  if (lidPromise) return lidPromise;
+  lidPromise = (async () => {
+    try {
+      const gz = await getLidModelBuffer();
+      if (!gz) return false;
+      const raw = await gunzip(gz);
+      if (!worker) return false;
+      const ok = await loadLidInWorker(raw);
+      state.lidLoaded = ok;
+      return ok;
+    } catch {
+      return false;
+    } finally {
+      lidPromise = null;
+    }
+  })();
+  return lidPromise;
+}
+
+function requestDetection(pcm) {
+  return new Promise((resolve) => {
+    if (!worker || !state.lidLoaded) {
+      resolve(null);
+      return;
+    }
+    const id = ++detectSeq;
+    pendingDetect = { id, resolve };
+    try {
+      worker.postMessage({ type: "detect", id, pcm, candidates: LID_CANDIDATES }, [pcm.buffer]);
+    } catch {
+      pendingDetect = null;
+      resolve(null);
+    }
+  });
+}
+
+function lidAudioFromChunks(chunks) {
+  const total = Math.min(
+    chunks.reduce((sum, chunk) => sum + chunk.length, 0),
+    LID_MAX_SAMPLES,
+  );
+  const audio = new Float32Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    if (offset >= total) break;
+    const take = Math.min(chunk.length, total - offset);
+    audio.set(take === chunk.length ? chunk : chunk.subarray(0, take), offset);
+    offset += take;
+  }
+  return audio;
+}
+
+function speechKeyForDetectedCode(code) {
+  if (!code) return null;
+  const lower = String(code).toLowerCase();
+  const exact = SPEECH_LANGUAGES.find((language) => language.code.toLowerCase() === lower);
+  if (exact) return exact.key;
+  const base = lower.split("-")[0];
+  const byBase = SPEECH_LANGUAGES.find(
+    (language) => language.code.split("-")[0].toLowerCase() === base,
+  );
+  return byBase ? byBase.key : null;
+}
+
+function setAutoLanguageEnabled(enabled) {
+  state.autoLangEnabled = Boolean(enabled);
+  writeStore(STORE_AUTO_LANG, state.autoLangEnabled ? "1" : "0");
+  const rec = state.activeRecording;
+  if (state.phase === "recording" && rec) {
+    if (!state.autoLangEnabled) {
+      if (state.status.key === "listeningDetected") setStatus("listening", null, "active");
+    } else {
+      ensureLidLoaded()
+        .then((ok) => {
+          if (ok && state.activeRecording === rec) maybeRunLid(rec);
+        })
+        .catch(() => {});
+    }
+  }
+  renderAll();
+}
+
+function handleLidResult(rec, result, minP) {
+  if (!state.autoLangEnabled) return;
+  if (!result || rec.cancelled || rec.manual || rec.switching) return;
+  if (state.phase !== "recording" || state.activeRecording !== rec) return;
+  if (!(result.p >= minP)) return;
+  const langKey = speechKeyForDetectedCode(result.lang);
+  if (!langKey) return;
+  if (langKey === state.speechLang) {
+    setStatus("listeningDetected", { lang: speechMeta(langKey).label }, "active");
+    return;
+  }
+  applyRecordingLanguage(rec, langKey, true);
+}
+
+function maybeRunLid(rec) {
+  if (!state.autoLangEnabled) return;
+  if (!rec || rec.cancelled || rec.manual || rec.switching || rec.lidBusy) return;
+  if (state.phase !== "recording" || state.activeRecording !== rec) return;
+  if (!state.lidLoaded) return;
+  if (rec.lidStep >= LID_CHECKS.length) return;
+  if ((rec.peak || 0) < 0.001) return;
+  if (rec.audioSamples > LID_MAX_SAMPLES) return;
+  const [minSeconds, minP] = LID_CHECKS[rec.lidStep];
+  if (rec.audioSamples < minSeconds * 16000) return;
+  rec.lidBusy = true;
+  const pcm = lidAudioFromChunks(rec.chunks || []);
+  requestDetection(pcm)
+    .then((result) => {
+      rec.lidBusy = false;
+      rec.lidStep++;
+      handleLidResult(rec, result, minP);
+    })
+    .catch(() => {
+      rec.lidBusy = false;
+      rec.lidStep++;
+    });
+}
+
+function restartRecordingSession(rec, langKey) {
+  if (!worker || rec.cancelled) return;
+  rec.sid = ++recordSeq;
+  transcript.restore(rec.beforeStartSnapshot);
+  transcript.newParagraph();
+  renderTranscript();
+  worker.postMessage({ type: "start", lang: speechMeta(langKey).code, sid: rec.sid });
+  for (const chunk of rec.chunks || []) {
+    const copy = chunk.slice();
+    worker.postMessage({ type: "audio", pcm: copy }, [copy.buffer]);
+  }
+}
+
+async function applyRecordingLanguage(rec, langKey, auto) {
+  if (!rec || rec.switching || state.activeRecording !== rec) return;
+  if (state.phase !== "recording") return;
+  const previous = state.speechLang;
+  rec.switching = true;
+  state.speechLang = langKey;
+  writeStore(STORE_SPEECH_LANG, langKey);
+  renderControls();
+  renderTranscript();
+  const detectedVars = auto ? { lang: speechMeta(langKey).label } : null;
+  setStatus(auto ? "listeningDetected" : "listening", detectedVars, "active");
+  try {
+    await ensureModel();
+    if (state.activeRecording !== rec || rec.cancelled) return;
+    await ensureLidLoaded();
+    if (state.activeRecording !== rec || rec.cancelled) return;
+    restartRecordingSession(rec, langKey);
+    setStatus(auto ? "listeningDetected" : "listening", detectedVars, "active");
+  } catch {
+    if (state.activeRecording !== rec || rec.cancelled) return;
+    state.speechLang = previous;
+    writeStore(STORE_SPEECH_LANG, previous);
+    renderControls();
+    renderTranscript();
+    try {
+      await ensureModel();
+      if (state.activeRecording !== rec || rec.cancelled) return;
+      await ensureLidLoaded();
+      if (state.activeRecording !== rec || rec.cancelled) return;
+      restartRecordingSession(rec, previous);
+      setStatus("listening", null, "active");
+    } catch {
+      if (state.activeRecording === rec) {
+        rec.switching = false;
+        stopRecording();
+      }
+      return;
+    }
+  } finally {
+    if (state.activeRecording === rec) {
+      rec.switching = false;
+      renderControls();
+    }
+  }
 }
 
 async function getCachedModelBuffer(model) {
@@ -1420,8 +1893,10 @@ function handleMicChunk(rec, pcm) {
   }
   rec.peak = Math.max(rec.peak || 0, peak);
   rec.heard = (rec.heard || 0) + pcm.length;
+  rec.audioSamples = (rec.audioSamples || 0) + pcm.length;
+  if (rec.chunks) rec.chunks.push(pcm.slice());
 
-  if (worker) worker.postMessage({ type: "audio", pcm }, [pcm.buffer]);
+  if (worker && !rec.switching) worker.postMessage({ type: "audio", pcm }, [pcm.buffer]);
 
   if ((rec.heard || 0) >= 32000 && (rec.peak || 0) < 0.001 && !rec.fallbackStarted) {
     rec.fallbackStarted = true;
@@ -1454,6 +1929,7 @@ function handleMicChunk(rec, pcm) {
     rec.silentWarned = true;
     setStatus("micSilent", null, "error");
   }
+  maybeRunLid(rec);
 }
 
 function handleMicLevel(rec, level) {
@@ -1485,6 +1961,13 @@ async function startRecordingFlow() {
     fallbackStarted: false,
     silentWarned: false,
     startedAt: 0,
+    chunks: [],
+    audioSamples: 0,
+    switching: false,
+    manual: false,
+    lidStep: 0,
+    lidBusy: false,
+    beforeStartSnapshot: null,
   };
   state.pendingRecord = pending;
   state.phase = "preparing";
@@ -1517,8 +2000,10 @@ async function startRecordingFlow() {
     }
 
     if (!worker) throw Object.assign(new Error("engine missing"), { code: "micUnsupported" });
+    pending.sid = ++recordSeq;
     pending.baselineText = transcript.toText();
-    worker.postMessage({ type: "start", lang: speechMeta(state.speechLang).code });
+    pending.beforeStartSnapshot = transcript.snapshot();
+    worker.postMessage({ type: "start", lang: speechMeta(state.speechLang).code, sid: pending.sid });
     transcript.newParagraph();
     renderTranscript();
 
@@ -1530,6 +2015,13 @@ async function startRecordingFlow() {
     startTimer();
     setStatus("listening", null, "active");
     renderAll();
+    if (state.autoLangEnabled) {
+      ensureLidLoaded()
+        .then((ok) => {
+          if (ok && state.activeRecording === pending) maybeRunLid(pending);
+        })
+        .catch(() => {});
+    }
   } catch (err) {
     const stillCurrent = state.pendingRecord === pending;
     if (pending.micHandle) {
@@ -1851,6 +2343,21 @@ async function copyTranscript() {
   else showToast(t("copyFailed"), true);
 }
 
+async function shareTranscript() {
+  const text = transcript.toText();
+  if (!text) return;
+  if (navigator.share) {
+    try {
+      await navigator.share({ text });
+      return;
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+    }
+  }
+  if (await copyText(text)) showToast(t("copied"));
+  else showToast(t("copyFailed"), true);
+}
+
 async function copyHistoryEntry(id) {
   const item = state.historyItems.find((entry) => entry.id === id);
   if (!item) return;
@@ -1878,31 +2385,123 @@ function fallbackCopy(text) {
   return ok;
 }
 
+function downloadStamp() {
+  const now = new Date();
+  return [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+    "-",
+    String(now.getHours()).padStart(2, "0"),
+    String(now.getMinutes()).padStart(2, "0"),
+  ].join("");
+}
+
+function downloadFile(text, type, extension) {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `deng-${downloadStamp()}.${extension}`;
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
 function downloadTranscript() {
   const text = transcript.toText();
   if (!text) return;
   try {
-    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    const now = new Date();
-    const stamp = [
-      now.getFullYear(),
-      String(now.getMonth() + 1).padStart(2, "0"),
-      String(now.getDate()).padStart(2, "0"),
-      "-",
-      String(now.getHours()).padStart(2, "0"),
-      String(now.getMinutes()).padStart(2, "0"),
-    ].join("");
-    link.href = url;
-    link.download = `deng-${stamp}.txt`;
-    link.style.display = "none";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    downloadFile(text, "text/plain;charset=utf-8", "txt");
   } catch {
     showToast(t("downloadFailed"), true);
+  }
+}
+
+const SRT_MAX_CUE_SECONDS = 4;
+const SRT_MAX_CUE_CHARS = 84;
+
+function formatSrtTime(seconds) {
+  const total = Math.max(0, Math.round(seconds * 1000));
+  const ms = total % 1000;
+  const s = Math.floor(total / 1000) % 60;
+  const m = Math.floor(total / 60000) % 60;
+  const h = Math.floor(total / 3600000);
+  const pad = (value, width = 2) => String(value).padStart(width, "0");
+  return `${pad(h)}:${pad(m)}:${pad(s)},${pad(ms, 3)}`;
+}
+
+function buildSubtitleCues() {
+  const known = [];
+  for (const paragraph of transcript.paragraphs) {
+    for (const word of paragraph) {
+      if (isWord(word) && !isBreakWord(word)) known.push(word);
+    }
+  }
+  for (const word of [...transcript.open, ...transcript.tail]) {
+    if (isWord(word) && !isBreakWord(word)) known.push(word);
+  }
+  if (!known.length) return [];
+
+  const cues = [];
+  let cue = null;
+  let nextAuto = 0;
+  for (const word of known) {
+    const start =
+      typeof word.start === "number" && Number.isFinite(word.start) ? Math.max(0, word.start) : nextAuto;
+    const minDuration = Math.max(0.18, String(word.text || "").length * 0.055);
+    const end =
+      typeof word.end === "number" && Number.isFinite(word.end) && word.end > start
+        ? word.end
+        : start + minDuration;
+    nextAuto = end;
+
+    if (cue) {
+      const previousWord = cue.words[cue.words.length - 1];
+      const tooLong = wordsToText([...cue.words, word]).length > SRT_MAX_CUE_CHARS;
+      const tooLate = start - cue.start > SRT_MAX_CUE_SECONDS;
+      const sentenceEnd = endsSentence(previousWord.text || "");
+      if (tooLong || tooLate || sentenceEnd) {
+        cues.push(cue);
+        cue = null;
+      }
+    }
+    if (!cue) cue = { start, end, words: [word] };
+    else {
+      cue.words.push(word);
+      cue.end = Math.max(cue.end, end);
+    }
+  }
+  if (cue) cues.push(cue);
+
+  let previousEnd = 0;
+  for (const item of cues) {
+    if (item.start < previousEnd) item.start = previousEnd;
+    if (!(item.end > item.start)) item.end = item.start + 0.4;
+    previousEnd = item.end;
+  }
+  return cues;
+}
+
+function buildSrtText(cues) {
+  return cues
+    .map((cue, index) => {
+      const text = wordsToText(cue.words);
+      return `${index + 1}\n${formatSrtTime(cue.start)} --> ${formatSrtTime(cue.end)}\n${text}\n`;
+    })
+    .join("\n");
+}
+
+function downloadSubtitles() {
+  const cues = buildSubtitleCues();
+  if (!cues.length) return;
+  try {
+    downloadFile(buildSrtText(cues), "application/x-subrip;charset=utf-8", "srt");
+    showToast(t("srtSaved"));
+  } catch {
+    showToast(t("srtFailed"), true);
   }
 }
 
@@ -1980,6 +2579,9 @@ function renderHistory() {
   if (!dom.historyList || !dom.historyToggle) return;
   const available = state.historyAvailable;
   const items = state.historyItems;
+  if (!items.length) state.historyQuery = "";
+  dom.historySearch.hidden = !available || items.length === 0;
+  if (dom.historySearch.value !== state.historyQuery) dom.historySearch.value = state.historyQuery;
   dom.historyToggle.checked = available && state.historyEnabled;
   dom.historyToggle.disabled = !available;
   dom.historyClearAllBtn.hidden = !available || items.length === 0;
@@ -1999,16 +2601,26 @@ function renderHistory() {
     dom.historyEmpty.textContent = t(state.historyEnabled ? "historyEmptyOn" : "historyEmptyOff");
     return;
   }
-  dom.historyList.hidden = false;
-  dom.historyEmpty.hidden = true;
   if (!state.historyEnabled) {
     dom.historyNote.hidden = false;
     dom.historyNote.dataset.tone = "warn";
     dom.historyNote.textContent = t("historyOffWithItems");
   }
+  const query = state.historyQuery.trim().toLowerCase();
+  const visible = query
+    ? items.filter((item) => item.text.toLowerCase().includes(query))
+    : items;
+  if (!visible.length) {
+    dom.historyList.hidden = true;
+    dom.historyEmpty.hidden = false;
+    dom.historyEmpty.textContent = t("historyNoResults");
+    return;
+  }
+  dom.historyList.hidden = false;
+  dom.historyEmpty.hidden = true;
 
   const fragment = document.createDocumentFragment();
-  for (const item of items) {
+  for (const item of visible) {
     const lang = speechMeta(item.lang);
     const li = document.createElement("li");
     li.className = "history-item";
@@ -2249,6 +2861,8 @@ function wireEvents() {
 
   dom.copyBtn.addEventListener("click", copyTranscript);
   dom.downloadBtn.addEventListener("click", downloadTranscript);
+  dom.downloadSrtBtn.addEventListener("click", downloadSubtitles);
+  dom.shareBtn.addEventListener("click", shareTranscript);
   dom.editBtn.addEventListener("click", () => {
     if (state.editing) finishEditing(true);
     else startEditing();
@@ -2274,6 +2888,13 @@ function wireEvents() {
   });
 
   dom.historyToggle.addEventListener("change", () => setHistoryEnabled(dom.historyToggle.checked));
+  dom.historySearch.addEventListener("input", () => {
+    state.historyQuery = dom.historySearch.value;
+    renderHistory();
+  });
+  dom.autoLangToggle.addEventListener("change", () => {
+    setAutoLanguageEnabled(dom.autoLangToggle.checked);
+  });
   dom.historyList.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-history-action]");
     if (!btn) return;
@@ -2308,6 +2929,23 @@ function wireEvents() {
     }
   });
 
+  dom.modelsList.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-model-delete]");
+    if (!btn || btn.disabled) return;
+    openModelDeleteDialog(btn.dataset.modelDelete);
+  });
+  dom.modelDeleteCancelBtn.addEventListener("click", () => {
+    pendingModelDelete = null;
+    dom.modelDeleteDialog.close();
+  });
+  dom.modelDeleteConfirmBtn.addEventListener("click", () => {
+    dom.modelDeleteDialog.close();
+    confirmModelDelete();
+  });
+  dom.modelDeleteDialog.addEventListener("click", (event) => {
+    if (event.target === dom.modelDeleteDialog) dom.modelDeleteDialog.close();
+  });
+
   window.addEventListener("online", () => {
     renderStatus();
     renderAll();
@@ -2338,6 +2976,12 @@ function wireEvents() {
     dom.historyClearDialog.addEventListener("cancel", (event) => {
       event.preventDefault();
       dom.historyClearDialog.close();
+    });
+  }
+  if (dom.modelDeleteDialog) {
+    dom.modelDeleteDialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      dom.modelDeleteDialog.close();
     });
   }
 }

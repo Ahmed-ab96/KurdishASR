@@ -9,9 +9,9 @@ There is no framework, build step, server, account, or analytics. The repository
 - `index.html` — mobile-first layout, an inline head script that applies the saved theme before first paint, and controls for interface language, speech language, theme, mode, recording, upload, status, and transcript actions.
 - `styles.css` — light and dark palettes from CSS custom properties, RTL-aware layout, AA-oriented contrast, focus styles, reduced-motion support, and large touch targets.
 - `app.js` — interaction logic, transcript model and paragraph grouping, editable transcript text, local storage, optional local history, model download/cache, file flow, live recording flow, status/error messages, copy/download/clear.
-- `i18n.js` — all interface strings and direction metadata in Kurmanji (Latin) and Sorani (Arabic script).
+- `i18n.js` — all interface strings and direction metadata in English, Kurmanji (Latin) and Sorani (Arabic script).
 - `languages.js` — the speech languages offered, built from tinyasr's published models: each language's code, name, direction and the model file (URL, size, cache name) it needs.
-- `engine/tinyasr-worker.js` — Web Worker adapted from tinyasr's web demo (Apache-2.0). Handles model loading, live sessions, full-context file transcription, progress, and cancellation.
+- `engine/tinyasr-worker.js` — Web Worker adapted from tinyasr's web demo (Apache-2.0). Handles model loading, live sessions, full-context file transcription, progress, and cancellation, plus tinyasr's tinylid language detection.
 - `engine/audio.js` — microphone capture with an AudioWorklet resampler to 16 kHz mono, silence fallback, and file decoding/resampling with Web Audio.
 - `sw.js` — service worker that precaches the app shell and vendor engine files with a versioned cache, network-first navigation, and cache-first assets.
 - `vendor/tinyasr/` — `tinyasr-relaxed.wasm` with fallback `tinyasr.wasm`, `silero_vad.onnx` (gzip-compressed data), `tinypar.tpar` (gzip-compressed data), and tinyasr's `LICENSE`. The files keep their model extensions while containing gzip data because the preview host does not publish `.gz` or `.bin` files; the app detects gzip by its magic bytes and decompresses in the browser.
@@ -26,10 +26,20 @@ One tinyasr model file can serve several languages (for example `en-ru-uk.tzf.gz
 
 ## Language and theme behavior
 
-- **Interface language** (`Kurmancî` / `کوردیی ناوەندی`) controls all labels, statuses, errors, direction, and text alignment.
+- **Interface language** (`Kurmancî` / `کوردیی ناوەندی` / `English`) is its own selector in the header and controls all labels, statuses, errors, direction, and text alignment. Switching it never downloads anything.
 - **Speech language** is a separate visible list built from tinyasr's models. Each entry shows whether its model is already on the device or its download size; picking a language whose model is not downloaded yet starts that download with progress, picking a downloaded one uses the copy on the device. Each model is cached separately (`kstt-model-<id>-v1`) and loaded into the engine only when needed. The chosen language's code is sent to the engine, and the transcript's direction/script follow it.
 - On first visit both language selectors default to Sorani (the compact `کو` interface and سۆرانی speech) when nothing is saved. Each selector is remembered separately afterward, and if only one was saved it seeds the other. Saved speech-language keys from earlier versions (`kurmanji`, `sorani`) keep working.
 - The **theme button** cycles `System → Light → Dark`. System follows the device's light/dark preference live. The chosen mode is stored in `localStorage` under `kstt-theme` and applied by the inline script before the stylesheet loads, so there is no flash of the wrong theme.
+
+## Managing downloaded models
+
+The **Language models** card lists each speech model stored on this device, with the languages it serves and its size, plus the total space used. A model that serves several languages (for example English, Russian and Ukrainian, or Kurmancî and سۆرانی) is shown once with a note that one file covers those languages; deleting it names every language it removes in the confirmation and frees its size. Deleting stops that language working offline until it is downloaded again, and the card flags the selected language whenever its model still needs a download before offline use. Deleting the model that is currently loaded in the engine restarts the engine without a model. The delete buttons wait while recording, uploading or another download is in progress.
+
+## Automatic spoken-language detection
+
+During a live recording the app loads tinyasr's tinylid language-id model (`tinylid.bin.gz`, about 4 MB, cached in its own Cache Storage bucket `kstt-model-tinylid-v1`) and checks which language is being spoken after about 2.5, 6, 12 and 20 seconds of audio. When tinylid is sure enough and the language is one the language list offers, the recording switches to it: the status line shows the detected language, its speech model downloads first if it is missing, and the audio recorded so far is replayed into a fresh session in that language. Picking a language from the speech-language picker during a recording overrides the automatic choice and stops further checks for that recording. The language in use is saved, so the next recording starts with it. If the tinylid model cannot be downloaded or the engine has no tinylid support, recordings simply keep the chosen language.
+
+The switch under the language controls turns this detection on or off. It is on by default and remembered on the device under `kstt-auto-lang`. While it is off, recordings stay in the chosen speech language, the status line never shows a detected language, and the tinylid model is neither loaded nor downloaded.
 
 ## Optional local history
 
@@ -40,12 +50,21 @@ History is **off by default**. In the History card, turn on **Keep history on th
 - Each entry keeps its timestamp and speech language, and can be copied, opened back into the transcript area (with the matching direction), or deleted individually.
 - **Delete all** removes every saved entry after confirmation.
 - Turning history off stops saving new transcripts; existing entries remain until you delete them.
+- When there are saved entries, a search field at the top of the card filters them as you type, matching the text case-insensitively in any script. Clearing the query shows every entry again, a translated message appears when nothing matches, and the filter resets when history is emptied.
 
 History is stored in this browser only, under `localStorage` key `kstt-history-v1`, with a cap of 50 most recent entries. It is not uploaded anywhere and does not require internet. Clearing browser storage removes it. If device storage is unavailable or full, the app shows a translated message instead of saving silently. The History card has its own privacy note and delete controls in both interfaces.
 
 ## Editing the transcript
 
 The transcript area has an **Edit** button (pencil) next to its title. It edits the whole transcript as plain text, keeps the speech language's direction, supports Enter for a new paragraph, and saves with the checkmark button or Escape. While editing, playback/recording controls wait until you save. If history is on and the edited text matches the most recent saved entry, that entry is updated with the edited text.
+
+## Exporting subtitles
+
+Next to the `.txt` download, the transcript actions have a **Download .srt** button that writes the transcript as SubRip subtitles (`deng-<date>.srt`). It uses the word timestamps the engine returns, grouping words into short cues (at most about four seconds or 84 characters, split at sentence ends) and keeping the speech language's script. Words without timestamps, such as text loaded from history or typed by hand, get estimated timings so the export still works. A toast confirms the file was saved.
+
+## Sharing the transcript
+
+The **Share** button in the transcript actions opens the device's share sheet with the transcript text where the browser supports `navigator.share`. Where sharing is not available, or if it fails, the text is copied instead and the copy toast appears; dismissing the share sheet does nothing.
 
 ## Offline behavior
 
@@ -55,7 +74,7 @@ The transcript area has an **Edit** button (pencil) next to its title. It edits 
 4. If the app shell is cached but the chosen language's model was never downloaded, opening offline shows the localized “connect once” message and disables file/record until a connection is available.
 5. Browser storage can be cleared by the user or the OS; one online visit is then needed to restore the caches.
 
-The service worker uses relative paths and a versioned shell cache (`kstt-shell-v8`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
+The service worker uses relative paths and a versioned shell cache (`kstt-shell-v26`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
 
 ## Running locally
 
@@ -115,12 +134,12 @@ No cross-origin isolation or `SharedArrayBuffer` is needed because the engine ru
 
 1. Open the preview. Confirm the engine loads, the model card appears, and the controls unlock.
 2. Press the theme button: System → Light → Dark → System. In System, switch the device appearance and confirm the app follows live. Reload and confirm no wrong-theme flash.
-3. Try both interface languages and several speech languages from the list. Confirm every label, status, and error is translated, Sorani mirrors the layout, and the transcript direction follows the speech language even when the interface language differs. Pick a language whose model is not on the device (the list says so) and confirm its download starts with progress; pick a language sharing an already downloaded model (Kurmancî ↔ سۆرانی) and confirm no download starts.
+3. Try all three interface languages and several speech languages from the list. Confirm every label, status, and error is translated, Sorani mirrors the layout, and the transcript direction follows the speech language even when the interface language differs. Pick a language whose model is not on the device (the list says so) and confirm its download starts with progress; pick a language sharing an already downloaded model (Kurmancî ↔ سۆرانی) and confirm no download starts.
 4. Upload a Kurdish clip in Kurmanji and in Sorani. Confirm script/direction, progress, cancel, and the final text.
-5. On a phone over HTTPS, dictate in both speech languages. Confirm live partial words are visually distinct, pauses commit words, paragraphs form, and Stop returns cleanly.
-6. Test Copy (toast), Download `.txt`, and Clear (confirmation dialog), in both interface languages.
-7. Open History (off by default): turn it on, finish a live recording and a file upload, confirm both appear locally, copy an entry, open an entry, delete one, and use Delete all. Turn history off and confirm existing entries remain and can still be deleted. Reload and confirm the toggle and entries persist.
-8. Reload and transcribe again. Confirm the model loads from cache without downloading, and switching between languages that share a model does not re-download it.
+5. On a phone over HTTPS, dictate in both speech languages. Confirm live partial words are visually distinct, pauses commit words, paragraphs form, and Stop returns cleanly. Record in one language while another is selected and confirm the status line shows the detected language and the transcript switches to it (or that the picker overrides it). Turn the detection switch off, reload, and confirm it stays off and recordings keep the chosen language.
+6. Test Copy (toast), Share (the share sheet opens, or copying where sharing is unavailable), Download `.txt`, Download `.srt` (a toast confirms it and the cues have sensible times), and Clear (confirmation dialog), in all three interface languages.
+7. Open History (off by default): turn it on, finish a live recording and a file upload, confirm both appear locally, copy an entry, open an entry, delete one, and use Delete all. Type in the search field and confirm the list filters as you type, shows the no-results message when nothing matches, and returns to the full list when cleared. Turn history off and confirm existing entries remain and can still be deleted. Reload and confirm the toggle and entries persist.
+8. Reload and transcribe again. Confirm the model loads from cache without downloading, and switching between languages that share a model does not re-download it. In the Language models card, check the sizes and total, delete a shared model and confirm the confirmation names every language it removes and the card then flags the selected language as needing a download.
 9. Load the model once, then go offline and reload. Confirm live and upload flows still work. Clear site data / use a fresh profile offline and confirm the connect-once message.
 10. Deny microphone permission and upload a corrupt file. Confirm clear translated errors.
 11. Check phone-width layout, long Kurdish strings, touch targets, focus rings, and both themes.

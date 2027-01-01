@@ -10,9 +10,8 @@
 .segmented button[aria-pressed="true"], .segmented button[aria-pressed="true"]:hover:not(:disabled) { background: var(--ink); color: var(--on-ink); }
 .theme-btn { border-radius: 50%; border: 0; box-shadow: var(--shadow-sm); }
 .control-card { display: grid; grid-template-columns: minmax(0, 1fr) 132px; width: 100%; max-width: 380px; margin-inline: auto; box-sizing: border-box; gap: 10px; padding: 0; background: transparent; border: 0; box-shadow: none; }
-.control-card .speech-lang { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; width: 100%; min-width: 0; }
+.control-card .speech-lang { width: 100%; min-width: 0; }
 .mode-switch { width: 132px; height: 52px; justify-content: center; white-space: nowrap; border-radius: 99px; background: var(--surface); border: 0; box-shadow: var(--shadow-sm); }
-.control-card .mode-switch { align-self: end; }
 
 /* Recorder: button, one halo, sparse bars. --level follows the newest bar */
 .speak-panel:not([hidden]), .upload-panel:not([hidden]) { height: 250px; min-height: 250px; display: flex; flex-direction: column; justify-content: center; }

@@ -5,11 +5,14 @@
 let x = null;
 let MEM = null;
 let vad = null;
+let vadCopy = null;
 let para = null;
 let model = 0;
 let modelLoaded = false;
 let session = 0;
+let sessionId = 0;
 let activeFile = null;
+let lid = 0;
 
 const BEAM = 1; // greedy full-context pass: fastest in WebAssembly, modest accuracy difference
 
@@ -106,6 +109,76 @@ function loadModel(buffer) {
   postMessage({ type: "model-ready" });
 }
 
+function loadLidModel(buffer) {
+  if (lid) {
+    postMessage({ type: "lid-ready", ok: true });
+    return;
+  }
+  if (!x || typeof x.tinylid_load !== "function") {
+    postMessage({ type: "lid-ready", ok: false });
+    return;
+  }
+  const bytes = put(new Uint8Array(buffer));
+  let loaded = 0;
+  try {
+    loaded = x.tinylid_load(bytes[0], bytes[1]);
+  } finally {
+    free(bytes);
+  }
+  if (!loaded) {
+    postMessage({ type: "lid-ready", ok: false });
+    return;
+  }
+  if (vadCopy && typeof x.tinylid_set_vad === "function") {
+    const v = put(vadCopy);
+    try {
+      x.tinylid_set_vad(loaded, v[0], v[1]);
+    } finally {
+      free(v);
+    }
+  }
+  lid = loaded;
+  postMessage({ type: "lid-ready", ok: true });
+}
+
+function detectLanguage(data) {
+  const id = data.id;
+  if (!lid || typeof x.tinylid_detect !== "function") {
+    postMessage({ type: "detected", id, ok: false });
+    return;
+  }
+  const audio = data.pcm;
+  const candidates = cstr(data.candidates || "");
+  const langOut = x.tinyasr_alloc(32);
+  const probOut = x.tinyasr_alloc(4);
+  if (!langOut || !probOut) {
+    free(candidates);
+    if (langOut) x.tinyasr_dealloc(langOut, 32);
+    if (probOut) x.tinyasr_dealloc(probOut, 4);
+    postMessage({ type: "detected", id, ok: false });
+    return;
+  }
+  let ok = false;
+  let lang = "";
+  let p = 0;
+  try {
+    mem()[langOut] = 0;
+    const rc = withPcm(audio, (a) =>
+      x.tinylid_detect(lid, a, audio.length, candidates[0], langOut, 32, probOut),
+    );
+    if (rc === 1) {
+      lang = str(langOut) || "";
+      p = new Float32Array(MEM.buffer, probOut, 1)[0];
+      ok = Boolean(lang);
+    }
+  } finally {
+    free(candidates);
+    x.tinyasr_dealloc(langOut, 32);
+    x.tinyasr_dealloc(probOut, 4);
+  }
+  postMessage({ type: "detected", id, ok, lang, p });
+}
+
 function createSession(lang) {
   const l = cstr(lang || "");
   const err = x.tinyasr_alloc(512);
@@ -137,7 +210,7 @@ function discardSession() {
 function finishSession(announce) {
   if (!session) return;
   const events = parseEvents(x.tinyasr_session_finish(session));
-  if (announce) postMessage({ type: "events", ev: events });
+  if (announce) postMessage({ type: "events", ev: events, sid: sessionId });
   x.tinyasr_session_free(session);
   session = 0;
 }
@@ -240,19 +313,33 @@ self.onmessage = async (event) => {
     if (m.type === "init") {
       x = instantiate(m.wasm);
       vad = new Uint8Array(m.vad);
+      vadCopy = new Uint8Array(m.vad);
       para = m.para ? new Uint8Array(m.para) : null;
       postMessage({ type: "ready" });
     } else if (m.type === "model") {
       loadModel(m.buffer);
+    } else if (m.type === "lid-model") {
+      try {
+        loadLidModel(m.buffer);
+      } catch {
+        postMessage({ type: "lid-ready", ok: false });
+      }
+    } else if (m.type === "detect") {
+      try {
+        detectLanguage(m);
+      } catch {
+        postMessage({ type: "detected", id: m.id, ok: false });
+      }
     } else if (m.type === "start") {
       finishSession(false);
+      sessionId = m.sid || 0;
       session = createSession(m.lang);
     } else if (m.type === "audio") {
       if (!session) return;
       const events = parseEvents(
         withPcm(m.pcm, (p) => x.tinyasr_session_push(session, p, m.pcm.length)),
       );
-      if (events.length) postMessage({ type: "events", ev: events });
+      if (events.length) postMessage({ type: "events", ev: events, sid: sessionId });
     } else if (m.type === "stop") {
       finishSession(true);
       postMessage({ type: "stopped" });
