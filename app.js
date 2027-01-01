@@ -3726,19 +3726,25 @@ function renderSpeechControls(blocked, hasText) {
   const supported = speechSupported();
   const busy = typeof blocked === "boolean" ? blocked : isBusy();
   const hasContent = typeof hasText === "boolean" ? hasText : transcript.hasText();
-  const keys = SPEECH_STATE_LABELS[speechState] || SPEECH_STATE_LABELS.idle;
+  const transcriptSpeech =
+    speechTarget && speechTarget.kind === "transcript" ? speechState : "idle";
+  const keys = SPEECH_STATE_LABELS[transcriptSpeech] || SPEECH_STATE_LABELS.idle;
   dom.readAloudBtn.hidden = !supported;
   dom.readAloudBtn.disabled = !supported || busy || !hasContent;
   dom.readAloudBtn.setAttribute("aria-label", t(keys.aria));
   dom.readAloudBtn.title = t(keys.aria);
-  dom.readAloudBtn.setAttribute("aria-pressed", String(speechState === "speaking"));
+  dom.readAloudBtn.setAttribute("aria-pressed", String(transcriptSpeech === "speaking"));
   if (dom.readAloudIcon) {
     dom.readAloudIcon.innerHTML =
-      speechState === "speaking" ? ICONS.pause : speechState === "paused" ? ICONS.play : ICONS.speaker;
+      transcriptSpeech === "speaking"
+        ? ICONS.pause
+        : transcriptSpeech === "paused"
+          ? ICONS.play
+          : ICONS.speaker;
   }
   if (dom.readAloudLabel) dom.readAloudLabel.textContent = t(keys.aria);
   if (dom.readAloudStopBtn) {
-    const active = supported && speechState !== "idle";
+    const active = supported && transcriptSpeech !== "idle";
     dom.readAloudStopBtn.hidden = !active;
     dom.readAloudStopBtn.disabled = !active;
     dom.readAloudStopBtn.setAttribute("aria-label", t("readAloudStopAria"));
@@ -3747,47 +3753,70 @@ function renderSpeechControls(blocked, hasText) {
   }
 }
 
-function startSpeaking() {
+let speechTarget = null; // null | { kind: "transcript" } | { kind: "history", id }
+
+function refreshSpeechUi(previousTarget) {
+  renderSpeechControls();
+  const nowHistory = Boolean(speechTarget && speechTarget.kind === "history");
+  const wasHistory = Boolean(previousTarget && previousTarget.kind === "history");
+  if (nowHistory || wasHistory) renderHistory();
+}
+
+function speakText(text, langKey, target) {
   if (!speechSupported()) return;
-  const text = transcript.toText().trim();
-  if (!text) return;
+  const clean = String(text || "").trim();
+  if (!clean) return;
+  const previousTarget = speechTarget;
   const synth = window.speechSynthesis;
   try {
     synth.cancel();
   } catch {
     // nothing is playing
   }
-  const meta = speechMeta(state.speechLang);
-  const utterance = new SpeechSynthesisUtterance(text);
+  const meta = speechMeta(langKey);
+  const utterance = new SpeechSynthesisUtterance(clean);
   const voice = voiceForSpeechLanguage(meta);
   if (voice) utterance.voice = voice;
   utterance.lang = meta.code || meta.htmlLang;
   utterance.onend = () => {
     if (speechUtterance !== utterance) return;
-    speechUtterance = null;
-    speechState = "idle";
-    renderSpeechControls();
+    finishSpeech();
   };
   utterance.onerror = (event) => {
     if (speechUtterance !== utterance) return;
-    speechUtterance = null;
-    speechState = "idle";
-    renderSpeechControls();
     const code = event && event.error;
+    finishSpeech();
     if (code && code !== "interrupted" && code !== "canceled") {
       showToast(t("readAloudFailed"), true);
     }
   };
   speechUtterance = utterance;
   speechState = "speaking";
+  speechTarget = target;
   try {
     synth.speak(utterance);
   } catch {
     speechUtterance = null;
     speechState = "idle";
+    speechTarget = null;
     showToast(t("readAloudFailed"), true);
   }
-  renderSpeechControls();
+  refreshSpeechUi(previousTarget);
+}
+
+function finishSpeech() {
+  const previousTarget = speechTarget;
+  speechUtterance = null;
+  speechState = "idle";
+  speechTarget = null;
+  refreshSpeechUi(previousTarget);
+}
+
+function startSpeaking() {
+  if (!speechSupported()) return;
+  const text = transcript.toText().trim();
+  if (!text) return;
+  speakText(text, state.speechLang, { kind: "transcript" });
 }
 
 function pauseSpeech() {
@@ -3799,7 +3828,7 @@ function pauseSpeech() {
     return;
   }
   speechState = "paused";
-  renderSpeechControls();
+  refreshSpeechUi(speechTarget);
 }
 
 function resumeSpeech() {
@@ -3810,26 +3839,60 @@ function resumeSpeech() {
     return;
   }
   speechState = "speaking";
-  renderSpeechControls();
+  refreshSpeechUi(speechTarget);
 }
 
 function stopSpeech() {
   if (!speechSupported()) return;
+  const previousTarget = speechTarget;
   const wasActive = speechState !== "idle" || speechUtterance !== null;
   speechUtterance = null;
   speechState = "idle";
+  speechTarget = null;
   try {
     window.speechSynthesis.cancel();
   } catch {
     // nothing to stop
   }
-  if (wasActive) renderSpeechControls();
+  if (wasActive || previousTarget) refreshSpeechUi(previousTarget);
 }
 
 function toggleSpeech() {
-  if (speechState === "speaking") pauseSpeech();
-  else if (speechState === "paused") resumeSpeech();
-  else startSpeaking();
+  if (speechState === "speaking" && speechTarget && speechTarget.kind === "transcript") {
+    pauseSpeech();
+  } else if (speechState === "paused" && speechTarget && speechTarget.kind === "transcript") {
+    resumeSpeech();
+  } else {
+    startSpeaking();
+  }
+}
+
+function historyEntrySpeechState(entryId) {
+  if (!speechTarget || speechTarget.kind !== "history" || speechTarget.id !== entryId) return "idle";
+  return speechState;
+}
+
+function toggleHistoryEntrySpeech(entryId) {
+  if (!speechSupported()) return;
+  const item = state.historyItems.find((entry) => entry.id === entryId);
+  if (!item) return;
+  const current = historyEntrySpeechState(entryId);
+  if (current === "speaking") {
+    pauseSpeech();
+    return;
+  }
+  if (current === "paused") {
+    resumeSpeech();
+    return;
+  }
+  const text = String(item.text || "").trim();
+  if (!text) return;
+  speakText(text, item.lang, { kind: "history", id: entryId });
+}
+
+function stopHistoryEntrySpeech(entryId) {
+  if (!speechTarget || speechTarget.kind !== "history" || speechTarget.id !== entryId) return;
+  stopSpeech();
 }
 
 function downloadHistoryAll() {
@@ -4470,6 +4533,46 @@ function renderHistory() {
       actions.appendChild(audioDeleteBtn);
     }
 
+    if (speechSupported()) {
+      const entrySpeech = historyEntrySpeechState(item.id);
+      const speechKeys =
+        entrySpeech === "speaking"
+          ? { label: "historySpeakPause", aria: "historySpeakPauseAria" }
+          : entrySpeech === "paused"
+            ? { label: "historySpeakResume", aria: "historySpeakResumeAria" }
+            : { label: "historySpeak", aria: "historySpeakAria" };
+      const historySpeakBtn = document.createElement("button");
+      historySpeakBtn.type = "button";
+      historySpeakBtn.className = "chip-btn";
+      historySpeakBtn.dataset.historyAction = "speak";
+      historySpeakBtn.dataset.historyId = item.id;
+      historySpeakBtn.setAttribute("aria-label", t(speechKeys.aria));
+      const historySpeakIcon = document.createElement("span");
+      historySpeakIcon.setAttribute("aria-hidden", "true");
+      historySpeakIcon.innerHTML =
+        entrySpeech === "speaking" ? ICONS.pause : entrySpeech === "paused" ? ICONS.play : ICONS.speaker;
+      const historySpeakText = document.createElement("span");
+      historySpeakText.textContent = t(speechKeys.label);
+      historySpeakBtn.append(historySpeakIcon, historySpeakText);
+      actions.appendChild(historySpeakBtn);
+
+      if (entrySpeech !== "idle") {
+        const historySpeakStopBtn = document.createElement("button");
+        historySpeakStopBtn.type = "button";
+        historySpeakStopBtn.className = "chip-btn";
+        historySpeakStopBtn.dataset.historyAction = "speak-stop";
+        historySpeakStopBtn.dataset.historyId = item.id;
+        historySpeakStopBtn.setAttribute("aria-label", t("historySpeakStopAria"));
+        const historySpeakStopIcon = document.createElement("span");
+        historySpeakStopIcon.setAttribute("aria-hidden", "true");
+        historySpeakStopIcon.innerHTML = ICONS.stop;
+        const historySpeakStopText = document.createElement("span");
+        historySpeakStopText.textContent = t("historySpeakStop");
+        historySpeakStopBtn.append(historySpeakStopIcon, historySpeakStopText);
+        actions.appendChild(historySpeakStopBtn);
+      }
+    }
+
     const openBtn = document.createElement("button");
     openBtn.type = "button";
     openBtn.className = "chip-btn";
@@ -4579,6 +4682,7 @@ function deleteHistoryEntry(id) {
   const before = state.historyItems.length;
   state.historyItems = state.historyItems.filter((item) => item.id !== id);
   if (state.historyItems.length === before) return;
+  stopHistoryEntrySpeech(id);
   if (historyAudioId === id) stopHistoryAudio();
   deleteEntryAudio(id);
   const saved = persistHistory();
@@ -4590,6 +4694,7 @@ function deleteHistoryEntry(id) {
 function clearAllHistory() {
   if (!state.historyAvailable) return;
   stopHistoryAudio();
+  stopSpeech();
   state.historyItems = [];
   clearEntryAudio();
   const saved = persistHistory();
@@ -4826,6 +4931,8 @@ function wireEvents() {
     else if (btn.dataset.historyAction === "audio-share") shareHistoryEntryAudio(id);
     else if (btn.dataset.historyAction === "audio-delete") deleteHistoryEntryAudio(id);
     else if (btn.dataset.historyAction === "open") openHistoryEntry(id);
+    else if (btn.dataset.historyAction === "speak") toggleHistoryEntrySpeech(id);
+    else if (btn.dataset.historyAction === "speak-stop") stopHistoryEntrySpeech(id);
     else if (btn.dataset.historyAction === "copy") copyHistoryEntry(id);
     else if (btn.dataset.historyAction === "share") shareHistoryEntry(id);
     else if (btn.dataset.historyAction === "delete") deleteHistoryEntry(id);
