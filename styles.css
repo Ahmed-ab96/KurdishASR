@@ -1674,6 +1674,12 @@ progress:not([value])::-webkit-progress-value {
   gap: 6px;
 }
 
+.history-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
 .history-search {
   width: 100%;
   min-height: 44px;
@@ -1686,6 +1692,42 @@ progress:not([value])::-webkit-progress-value {
   font-size: 0.86rem;
   appearance: none;
   -webkit-appearance: none;
+}
+
+.history-search-wrap.has-query .history-search {
+  padding-inline-end: 46px;
+}
+
+.history-search-clear {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 6px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.history-search-clear:hover {
+  background: var(--line);
+  color: var(--text);
+}
+
+.history-search-clear svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .history-search::placeholder {

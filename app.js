@@ -122,6 +122,8 @@ const dom = {
   clearConfirmBtn: $("clearConfirmBtn"),
   historyToggle: $("historyToggle"),
   historySearch: $("historySearch"),
+  historySearchWrap: $("historySearchWrap"),
+  historySearchClear: $("historySearchClear"),
   historyDownloadAllBtn: $("historyDownloadAllBtn"),
   historyClearAllBtn: $("historyClearAllBtn"),
   historyNote: $("historyNote"),
@@ -3200,7 +3202,10 @@ function renderHistory() {
   const available = state.historyAvailable;
   const items = state.historyItems;
   if (!items.length) state.historyQuery = "";
-  dom.historySearch.hidden = !available || items.length === 0;
+  const showSearch = available && items.length > 0;
+  dom.historySearchWrap.hidden = !showSearch;
+  dom.historySearchClear.hidden = state.historyQuery.length === 0;
+  dom.historySearchWrap.classList.toggle("has-query", state.historyQuery.length > 0);
   if (dom.historySearch.value !== state.historyQuery) dom.historySearch.value = state.historyQuery;
   dom.historyToggle.checked = available && state.historyEnabled;
   dom.historyToggle.disabled = !available;
@@ -3564,6 +3569,12 @@ function wireEvents() {
   dom.historySearch.addEventListener("input", () => {
     state.historyQuery = dom.historySearch.value;
     renderHistory();
+  });
+  dom.historySearchClear.addEventListener("click", () => {
+    state.historyQuery = "";
+    dom.historySearch.value = "";
+    renderHistory();
+    dom.historySearch.focus();
   });
   dom.autoLangToggle.addEventListener("change", () => {
     setAutoLanguageEnabled(dom.autoLangToggle.checked);

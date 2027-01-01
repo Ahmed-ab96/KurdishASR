@@ -58,7 +58,7 @@ History is **off by default**. In the History card, turn on **Keep history on th
 - **Download all** writes every saved entry into one `deng-history-<date>.txt` file, each headed by its date, time and speech-language name and separated by blank lines; a toast confirms the download, and the button waits while the transcript is busy.
 - When history is on, the WAV audio of a live recording is kept alongside its saved entry in IndexedDB (`kstt-audio-v1`), and the entry shows a small play/pause control that plays it back. Entries without audio show no control; deleting an entry or Delete all frees its stored audio, and entries trimmed past the 50-entry cap lose theirs too.
 - Turning history off stops saving new transcripts; existing entries remain until you delete them.
-- When there are saved entries, a search field at the top of the card filters them as you type, matching the text case-insensitively in any script. Clearing the query shows every entry again, a translated message appears when nothing matches, and the filter resets when history is emptied.
+- When there are saved entries, a search field at the top of the card filters them as you type, matching the text case-insensitively in any script. Clearing the query shows every entry again, a translated message appears when nothing matches, a small clear button inside the field empties it in one tap when there is a query, and the filter resets when history is emptied.
 
 History is stored in this browser only, under `localStorage` key `kstt-history-v1`, with a cap of 50 most recent entries. It is not uploaded anywhere and does not require internet. Clearing browser storage removes it. If device storage is unavailable or full, the app shows a translated message instead of saving silently. The History card has its own privacy note and delete controls in both interfaces.
 
@@ -86,7 +86,7 @@ The **Share** button in the transcript actions opens the device's share sheet wi
 4. If the app shell is cached but the chosen language's model was never downloaded, opening offline shows the localized “connect once” message and disables file/record until a connection is available.
 5. Browser storage can be cleared by the user or the OS; one online visit is then needed to restore the caches.
 
-The service worker uses relative paths and a versioned shell cache (`kstt-shell-v37`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
+The service worker uses relative paths and a versioned shell cache (`kstt-shell-v38`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
 
 ## Running locally
 
