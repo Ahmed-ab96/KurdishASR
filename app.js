@@ -157,6 +157,8 @@ const dom = {
   editIcon: $("editIcon"),
   editLabel: $("editLabel"),
   toast: $("toast"),
+  toastText: $("toastText"),
+  toastAction: $("toastAction"),
   clearDialog: $("clearDialog"),
   clearCancelBtn: $("clearCancelBtn"),
   clearConfirmBtn: $("clearConfirmBtn"),
@@ -354,12 +356,14 @@ let playbackActiveWord = null;
 let draftTimer = null;
 let draftRestorePending = false;
 let audioDbPromise = null;
+const pendingAudioDeletes = new Set();
 let historyAudioEl = null;
 let historyAudioUrl = null;
 let historyAudioId = null;
 let fileSeq = 0;
 let autoStopTriggered = false;
 let toastTimer = null;
+let toastAction = null;
 let timerInterval = null;
 let timerStart = 0;
 let timerBase = 0;
@@ -1205,12 +1209,44 @@ async function switchModelForLanguage() {
 
 // ---------- Toast / status ----------
 
-function showToast(message, isError = false) {
-  dom.toast.textContent = message;
+function hideToast(runExpire = true) {
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  dom.toast.classList.remove("show", "has-action");
+  if (dom.toastAction) dom.toastAction.hidden = true;
+  const current = toastAction;
+  toastAction = null;
+  if (runExpire && current && typeof current.onExpire === "function") {
+    try {
+      current.onExpire();
+    } catch {
+      // nothing else to do
+    }
+  }
+}
+
+function showToast(message, isError = false, action = null) {
+  if (toastAction) hideToast(true);
+  if (dom.toastText) dom.toastText.textContent = message;
+  else dom.toast.textContent = message;
   dom.toast.dataset.tone = isError ? "error" : "success";
   dom.toast.classList.add("show");
+  if (action && dom.toastAction) {
+    dom.toastAction.hidden = false;
+    dom.toastAction.textContent = action.label;
+    dom.toastAction.setAttribute("aria-label", action.ariaLabel || action.label);
+    dom.toast.classList.add("has-action");
+    toastAction = action;
+  } else {
+    if (dom.toastAction) dom.toastAction.hidden = true;
+    dom.toast.classList.remove("has-action");
+    toastAction = null;
+  }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => dom.toast.classList.remove("show"), 2400);
+  const duration = action && action.duration ? action.duration : 2400;
+  toastTimer = setTimeout(() => hideToast(true), duration);
 }
 
 function setStatus(key, vars = null, tone = "neutral") {
@@ -4357,6 +4393,7 @@ async function pruneEntryAudio() {
       request.onerror = () => reject(request.error);
     });
     const keep = new Set(state.historyItems.map((item) => item.id));
+    for (const id of pendingAudioDeletes) keep.add(id);
     const stale = keys.filter((key) => !keep.has(key));
     if (!stale.length) return;
     const tx = db.transaction(AUDIO_STORE, "readwrite");
@@ -4422,13 +4459,35 @@ function stopHistoryAudio() {
 async function deleteHistoryEntryAudio(entryId) {
   const item = state.historyItems.find((entry) => entry.id === entryId);
   if (!item || item.hasAudio !== true) return;
+  const previousDuration = item.audioDuration;
   if (historyAudioId === entryId) stopHistoryAudio();
-  await deleteEntryAudio(entryId);
+  pendingAudioDeletes.add(entryId);
   item.hasAudio = false;
   delete item.audioDuration;
   persistHistory();
   renderHistory();
-  showToast(t("historyAudioDeleted"));
+  showToast(t("historyAudioDeleted"), false, {
+    label: t("undo"),
+    ariaLabel: t("historyUndoAudioDeleteAria"),
+    duration: 6000,
+    onAction: () => {
+      pendingAudioDeletes.delete(entryId);
+      const entry = state.historyItems.find((candidate) => candidate.id === entryId);
+      if (entry) {
+        entry.hasAudio = true;
+        if (typeof previousDuration === "number" && Number.isFinite(previousDuration) && previousDuration > 0) {
+          entry.audioDuration = previousDuration;
+        }
+        persistHistory();
+        renderHistory();
+      }
+      showToast(t("historyAudioRestored"));
+    },
+    onExpire: () => {
+      pendingAudioDeletes.delete(entryId);
+      deleteEntryAudio(entryId);
+    },
+  });
 }
 
 async function downloadHistoryEntryAudio(entryId) {
@@ -5108,16 +5167,39 @@ function toggleHistoryPinned(id) {
 
 function deleteHistoryEntry(id) {
   if (!state.historyAvailable) return;
-  const before = state.historyItems.length;
-  state.historyItems = state.historyItems.filter((item) => item.id !== id);
-  if (state.historyItems.length === before) return;
+  const index = state.historyItems.findIndex((item) => item.id === id);
+  if (index === -1) return;
+  const snapshot = { ...state.historyItems[index] };
+  state.historyItems.splice(index, 1);
   stopHistoryEntrySpeech(id);
   if (historyAudioId === id) stopHistoryAudio();
-  deleteEntryAudio(id);
+  pendingAudioDeletes.add(id);
   const saved = persistHistory();
   renderHistory();
-  if (saved) showToast(t("historyDeleted"));
-  else showToast(t("historySaveFailed"), true);
+  if (!saved) {
+    pendingAudioDeletes.delete(id);
+    deleteEntryAudio(id);
+    showToast(t("historySaveFailed"), true);
+    return;
+  }
+  showToast(t("historyDeleted"), false, {
+    label: t("undo"),
+    ariaLabel: t("historyUndoDeleteAria"),
+    duration: 6000,
+    onAction: () => {
+      pendingAudioDeletes.delete(id);
+      if (!state.historyItems.some((item) => item.id === id)) {
+        state.historyItems.splice(Math.min(index, state.historyItems.length), 0, snapshot);
+      }
+      persistHistory();
+      renderHistory();
+      showToast(t("historyRestoredUndo"));
+    },
+    onExpire: () => {
+      pendingAudioDeletes.delete(id);
+      deleteEntryAudio(id);
+    },
+  });
 }
 
 function clearAllHistory() {
@@ -5165,6 +5247,12 @@ function switchMode(mode) {
 }
 
 function wireEvents() {
+  dom.toastAction.addEventListener("click", () => {
+    const current = toastAction;
+    if (!current) return;
+    hideToast(false);
+    if (typeof current.onAction === "function") current.onAction();
+  });
   dom.themeBtn.addEventListener("click", cycleTheme);
 
   dom.uiLangSelect.addEventListener("change", () => {

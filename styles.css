@@ -2347,6 +2347,30 @@ mark.find-match.is-active {
   color: var(--on-danger);
 }
 
+.toast.has-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.toast-action {
+  flex: none;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 253, 249, 0.18);
+  color: inherit;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.toast-action:hover {
+  background: rgba(255, 253, 249, 0.3);
+}
+
 /* Clear confirmation dialog */
 
 .dialog {

@@ -361,7 +361,10 @@
     </footer>
   </main>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button type="button" class="toast-action" id="toastAction" hidden></button>
+  </div>
 
   <dialog class="dialog" id="clearDialog" aria-labelledby="clearDialogTitle">
     <div class="dialog-body">
