@@ -158,6 +158,9 @@ const dom = {
   historyFilters: $("historyFilters"),
   historyDownloadAllBtn: $("historyDownloadAllBtn"),
   historyDownloadDocBtn: $("historyDownloadDocBtn"),
+  historyBackupBtn: $("historyBackupBtn"),
+  historyRestoreBtn: $("historyRestoreBtn"),
+  historyRestoreInput: $("historyRestoreInput"),
   historyClearAllBtn: $("historyClearAllBtn"),
   historyNote: $("historyNote"),
   historyList: $("historyList"),
@@ -1307,6 +1310,18 @@ function updateHistoryDownloadButton() {
     dom.historyDownloadDocBtn.disabled = blocked;
     dom.historyDownloadDocBtn.setAttribute("aria-label", t("historyDownloadDocAria"));
     dom.historyDownloadDocBtn.title = t("historyDownloadDocAria");
+  }
+  if (dom.historyBackupBtn) {
+    dom.historyBackupBtn.hidden = !has;
+    dom.historyBackupBtn.disabled = blocked;
+    dom.historyBackupBtn.setAttribute("aria-label", t("historyBackupAria"));
+    dom.historyBackupBtn.title = t("historyBackupAria");
+  }
+  if (dom.historyRestoreBtn) {
+    dom.historyRestoreBtn.hidden = !state.historyAvailable;
+    dom.historyRestoreBtn.disabled = !state.historyAvailable || isBusy();
+    dom.historyRestoreBtn.setAttribute("aria-label", t("historyRestoreAria"));
+    dom.historyRestoreBtn.title = t("historyRestoreAria");
   }
 }
 
@@ -4004,6 +4019,97 @@ function downloadHistoryDoc() {
   }
 }
 
+function buildHistoryBackup() {
+  return JSON.stringify(
+    {
+      app: "deng",
+      kind: "history-backup",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      entries: state.historyItems.map((item) => ({
+        id: item.id,
+        ts: item.ts,
+        lang: item.lang,
+        text: item.text,
+        ...(item.title ? { title: item.title } : {}),
+        pinned: item.pinned === true,
+      })),
+    },
+    null,
+    2,
+  );
+}
+
+function backupHistory() {
+  if (!state.historyAvailable || !state.historyItems.length || isBusy()) return;
+  try {
+    downloadFile(
+      buildHistoryBackup(),
+      "application/json;charset=utf-8",
+      `deng-history-backup-${downloadStamp()}.json`,
+    );
+    showToast(t("historyBackupDone"));
+  } catch {
+    showToast(t("historyBackupFailed"), true);
+  }
+}
+
+async function restoreHistoryFile(file) {
+  if (!file || !state.historyAvailable || isBusy()) return;
+  let parsed;
+  try {
+    parsed = JSON.parse(await file.text());
+  } catch {
+    showToast(t("historyRestoreFailed"), true);
+    return;
+  }
+  const rawEntries = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === "object" && Array.isArray(parsed.entries)
+      ? parsed.entries
+      : null;
+  if (!rawEntries) {
+    showToast(t("historyRestoreFailed"), true);
+    return;
+  }
+  const existingIds = new Set(state.historyItems.map((item) => item.id));
+  const existingEntries = new Set(
+    state.historyItems.map((item) => `${item.ts}|${item.lang}|${item.text}`),
+  );
+  let restored = 0;
+  for (const raw of rawEntries) {
+    if (!raw || typeof raw !== "object") continue;
+    const text = typeof raw.text === "string" ? raw.text.trim() : "";
+    if (!text) continue;
+    const lang = validSpeechLang(raw.lang) || "kurmanji";
+    const ts = typeof raw.ts === "number" && Number.isFinite(raw.ts) ? raw.ts : Date.now();
+    const id =
+      typeof raw.id === "string" && raw.id
+        ? raw.id
+        : `${ts.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const key = `${ts}|${lang}|${text}`;
+    if (existingIds.has(id) || existingEntries.has(key)) continue;
+    const entry = { id, ts, lang, text };
+    const title = typeof raw.title === "string" ? raw.title.trim().slice(0, 80) : "";
+    if (title) entry.title = title;
+    if (raw.pinned === true) entry.pinned = true;
+    state.historyItems.push(entry);
+    existingIds.add(id);
+    existingEntries.add(key);
+    restored += 1;
+  }
+  if (!restored) {
+    showToast(t("historyRestoreNone"));
+    return;
+  }
+  state.historyItems.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  if (state.historyItems.length > MAX_HISTORY) state.historyItems.length = MAX_HISTORY;
+  const saved = persistHistory();
+  renderHistory();
+  if (saved) showToast(t("historyRestored", { count: restored }));
+  else showToast(t("historySaveFailed"), true);
+}
+
 function clearTranscript() {
   stopSpeech();
   acceptDraft();
@@ -5131,6 +5237,16 @@ function wireEvents() {
   });
   dom.historyDownloadAllBtn.addEventListener("click", downloadHistoryAll);
   dom.historyDownloadDocBtn.addEventListener("click", downloadHistoryDoc);
+  dom.historyBackupBtn.addEventListener("click", backupHistory);
+  dom.historyRestoreBtn.addEventListener("click", () => {
+    if (isBusy()) return;
+    dom.historyRestoreInput.click();
+  });
+  dom.historyRestoreInput.addEventListener("change", () => {
+    const file = dom.historyRestoreInput.files && dom.historyRestoreInput.files[0];
+    dom.historyRestoreInput.value = "";
+    restoreHistoryFile(file);
+  });
   dom.historyTitleCancelBtn.addEventListener("click", () => {
     pendingHistoryTitleId = null;
     dom.historyTitleDialog.close();
