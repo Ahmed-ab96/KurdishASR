@@ -126,6 +126,7 @@ const dom = {
   textSizeLabel: $("textSizeLabel"),
   downloadBtn: $("downloadBtn"),
   downloadSrtBtn: $("downloadSrtBtn"),
+  downloadDocBtn: $("downloadDocBtn"),
   shareBtn: $("shareBtn"),
   importBtn: $("importBtn"),
   importInput: $("importInput"),
@@ -1247,11 +1248,13 @@ function renderActions() {
   dom.copyBtn.disabled = blocked || !hasText;
   dom.downloadBtn.disabled = blocked || !hasText;
   dom.downloadSrtBtn.disabled = blocked || !hasText;
+  dom.downloadDocBtn.disabled = blocked || !hasText;
   dom.shareBtn.disabled = blocked || !hasText;
   dom.clearBtn.disabled = blocked || !hasText;
   dom.copyBtn.setAttribute("aria-label", t("copyAria"));
   dom.downloadBtn.setAttribute("aria-label", t("downloadAria"));
   dom.downloadSrtBtn.setAttribute("aria-label", t("downloadSrtAria"));
+  dom.downloadDocBtn.setAttribute("aria-label", t("downloadDocAria"));
   dom.shareBtn.setAttribute("aria-label", t("shareAria"));
   dom.importBtn.disabled = blocked;
   dom.importBtn.setAttribute("aria-label", t("importAria"));
@@ -3540,6 +3543,54 @@ function downloadSubtitles() {
   }
 }
 
+function escapeHtmlText(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function buildDocHtml() {
+  const meta = speechMeta(state.speechLang);
+  const paragraphs = transcript
+    .toText()
+    .split(/\n+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (!paragraphs.length) return "";
+  const body = paragraphs.map((part) => `<p>${escapeHtmlText(part)}</p>`).join("");
+  return (
+    "\ufeff" +
+    `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40" lang="${meta.htmlLang}" dir="${meta.dir}">
+<head>
+<meta charset="utf-8">
+<meta name="ProgId" content="Word.Document">
+<title>Deng</title>
+<style>
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 12pt; line-height: 1.6; direction: ${meta.dir}; }
+p { margin: 0 0 10pt; }
+</style>
+</head>
+<body dir="${meta.dir}" lang="${meta.htmlLang}">
+${body}
+</body>
+</html>`
+  );
+}
+
+function downloadDoc() {
+  const html = buildDocHtml();
+  if (!html) return;
+  try {
+    downloadFile(html, "application/msword;charset=utf-8", `deng-${downloadStamp()}.doc`);
+    showToast(t("docSaved"));
+  } catch {
+    showToast(t("docFailed"), true);
+  }
+}
+
 function downloadHistoryAll() {
   if (!state.historyAvailable || !state.historyItems.length || isBusy()) return;
   try {
@@ -4379,6 +4430,7 @@ function wireEvents() {
   dom.textSizeBtn.addEventListener("click", cycleTextSize);
   dom.downloadBtn.addEventListener("click", downloadTranscript);
   dom.downloadSrtBtn.addEventListener("click", downloadSubtitles);
+  dom.downloadDocBtn.addEventListener("click", downloadDoc);
   dom.shareBtn.addEventListener("click", shareTranscript);
   dom.importBtn.addEventListener("click", () => {
     if (isBusy()) return;
