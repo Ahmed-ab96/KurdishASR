@@ -1992,7 +1992,8 @@ mark.find-match.is-active {
   font-size: 0.76rem;
 }
 
-.history-filter-chip[aria-pressed="true"] {
+.history-filter-chip[aria-pressed="true"],
+.history-filter-chip[aria-pressed="true"]:hover:not(:disabled) {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--on-ink);
