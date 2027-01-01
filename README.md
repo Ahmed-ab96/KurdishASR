@@ -14,6 +14,7 @@ There is no framework, build step, server, account, or analytics. The repository
 - `engine/tinyasr-worker.js` — Web Worker adapted from tinyasr's web demo (Apache-2.0). Handles model loading, live sessions, full-context file transcription, progress, and cancellation, plus tinyasr's tinylid language detection.
 - `engine/audio.js` — microphone capture with an AudioWorklet resampler to 16 kHz mono, silence fallback, and file decoding/resampling with Web Audio.
 - `sw.js` — service worker that precaches the app shell and vendor engine files with a versioned cache, network-first navigation, and cache-first assets.
+- `manifest.webmanifest`, `apple-touch-icon.png`, `favicon.png` — web app manifest and home-screen icons so the app can be installed to a phone's home screen.
 - `vendor/tinyasr/` — `tinyasr-relaxed.wasm` with fallback `tinyasr.wasm`, `silero_vad.onnx` (gzip-compressed data), `tinypar.tpar` (gzip-compressed data), and tinyasr's `LICENSE`. The files keep their model extensions while containing gzip data because the preview host does not publish `.gz` or `.bin` files; the app detects gzip by its magic bytes and decompresses in the browser.
 
 Speech models are not stored in this repository. Each language's model (about 30–39 MB) is downloaded on first use from the pinned Hugging Face revision and kept in its own Cache Storage bucket (`kstt-model-<id>-v1`). The Kurdish model (`ku.tzf.gz`, about 35 MB) is shared by Kurmanji and Sorani, so switching between them never downloads it again:
@@ -92,7 +93,16 @@ The **Share** button in the transcript actions opens the device's share sheet wi
 4. If the app shell is cached but the chosen language's model was never downloaded, opening offline shows the localized “connect once” message and disables file/record until a connection is available.
 5. Browser storage can be cleared by the user or the OS; one online visit is then needed to restore the caches.
 
-The service worker uses relative paths and a versioned shell cache (`kstt-shell-v47`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
+The service worker uses relative paths and a versioned shell cache (`kstt-shell-v48`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
+
+## Installing on the home screen
+
+The app is a Progressive Web App. `manifest.webmanifest` gives it the name **Deng**, a standalone display (full-screen, no browser bars), the app's cream background and theme colour, and home-screen icons (`apple-touch-icon.png` for iOS and `favicon.png` as the general icon). The head of `index.html` links the manifest and adds the Apple meta tags (`apple-mobile-web-app-capable`, `apple-mobile-web-app-title`, `apple-mobile-web-app-status-bar-style`, `application-name`, and the theme colour) so an installed copy opens full-screen with its theme colour. The icons, manifest and `favicon.png` are part of the service worker's precached shell, so an installed copy opens offline after the first visit.
+
+- **iPhone / iPad (Safari):** open the site, tap **Share → Add to Home Screen**, then **Add**. The app opens from its own icon without browser chrome.
+- **Android (Chrome):** open the site, tap the menu or the install prompt, and choose **Install app / Add to Home screen**.
+
+Installing does not change the app's scope: everything still runs on the device and existing history, models and settings in that browser are not affected by installing.
 
 ## Running locally
 
@@ -139,7 +149,7 @@ No cross-origin isolation or `SharedArrayBuffer` is needed because the engine ru
 
 - The first visit and first model download need internet. Offline support is best-effort: clearing browser storage requires one online visit to restore it.
 - tinyasr's Kurdish accuracy is modest, especially for Sorani. Clear speech close to the microphone works best, and the transcript should be reviewed before use.
-- There are no accounts, history, translation, or installable PWA icons in this version.
+- There are no accounts or translation in this version.
 - The Kurdish UI strings were written for this implementation and should be reviewed by a native speaker of both dialects before publishing.
 
 ## Attribution
@@ -162,3 +172,4 @@ No cross-origin isolation or `SharedArrayBuffer` is needed because the engine ru
 10. Deny microphone permission and upload a corrupt file. Confirm clear translated errors.
 11. Check phone-width layout, long Kurdish strings, touch targets, focus rings, and both themes. Cycle the transcript text size and confirm only the transcript changes and the choice survives a reload. Confirm the count line updates while dictating and editing and hides when the transcript is empty.
 12. After deploying to Vercel, open the production URL on a phone and confirm the HTTPS microphone and offline caching. Push a small change and confirm automatic deployment.
+13. Open the site on a phone and add it to the home screen (Share → Add to Home Screen on iOS, Install app on Android). Confirm the Deng icon, name, full-screen launch with the theme colour, and that the app still opens and works offline after the first visit.
