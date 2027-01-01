@@ -183,6 +183,7 @@ const ICONS = {
   historyDelete: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>`,
   historyAudioShare: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M17 12V5"/><path d="m14.5 7.5 2.5-2.5 2.5 2.5"/></svg>`,
   pushpin: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5Z"/><path d="M12 14v6"/></svg>`,
+  audioRemove: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="m16 9 5 5"/><path d="m21 9-5 5"/></svg>`,
   speaker: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>`,
   edit: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m13.5 6.5 3 3"/></svg>`,
   play: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10-6.5-10-6.5Z"/></svg>`,
@@ -4541,7 +4542,7 @@ function renderHistory() {
       audioDeleteBtn.setAttribute("aria-label", t("historyAudioDeleteAria"));
       const audioDeleteIcon = document.createElement("span");
       audioDeleteIcon.setAttribute("aria-hidden", "true");
-      audioDeleteIcon.innerHTML = ICONS.historyDelete;
+      audioDeleteIcon.innerHTML = ICONS.audioRemove;
       const audioDeleteText = document.createElement("span");
       audioDeleteText.textContent = t("historyAudioDelete");
       audioDeleteBtn.append(audioDeleteIcon, audioDeleteText);
