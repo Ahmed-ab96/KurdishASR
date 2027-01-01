@@ -6,9 +6,10 @@ There is no framework, build step, server, account, or analytics. The repository
 
 ## What is included
 
-- `index.html` — mobile-first layout, an inline head script that applies the saved theme before first paint, and controls for interface language, speech language, theme, mode, recording, upload, status, and transcript actions.
+- `index.html` — the page shell: metadata, the pre-paint preload script, and the layout mount points.
+- `partials/` — the HTML fragments for the page (welcome sheet, header, models, recorder, controls, transcript, history, footer and dialogs), loaded into the shell before boot.
 - `styles.css` — light and dark palettes from CSS custom properties, RTL-aware layout, AA-oriented contrast, focus styles, reduced-motion support, and large touch targets.
-- `app.js` — entry point; imports `src/boot.js` and starts the app.
+- `app.js` — entry point; loads the layout partials, then boots `src/boot.js`.
 - `src/` — the ES modules the app is split into (see the module map below).
 - `i18n.js` — all interface strings and direction metadata in English, Kurmanji (Latin), Sorani (Arabic script), Arabic and Persian.
 - `languages.js` — the speech languages offered, built from tinyasr's published models: each language's code, name, direction and the model file (URL, size, cache name) it needs.
@@ -28,7 +29,10 @@ One tinyasr model file can serve several languages (for example `en-ru-uk.tzf.gz
 
 ## Module map
 
-`app.js` only imports and boots `src/boot.js`; everything else lives in a small ES module under `src/` and is precached by the service worker:
+`app.js` loads the layout partials and then boots `src/boot.js`; everything else lives in a small ES module under `src/` and is precached by the service worker:
+
+- `preload.js` — classic head script that applies the saved language, theme and accent before first paint.
+- `layout.js` — fetches the HTML partials into the page shell before boot.
 
 - `store.js` — localStorage keys and helpers, IndexedDB `kstt-audio-v1` audio storage.
 - `dom.js` — cached element references, `$` and the inline SVG icon set.
@@ -160,7 +164,7 @@ At the bottom of the page, **Back up settings** saves the app's settings — int
 4. If the app shell is cached but the chosen language's model was never downloaded, opening offline shows the localized “connect once” message and disables file/record until a connection is available.
 5. Browser storage can be cleared by the user or the OS; one online visit is then needed to restore the caches.
 
-The service worker uses relative paths and a versioned shell cache (`kstt-shell-v84`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
+The service worker uses relative paths and a versioned shell cache (`kstt-shell-v85`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
 
 ## Installing on the home screen
 

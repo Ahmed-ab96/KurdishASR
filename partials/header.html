@@ -1,0 +1,39 @@
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" focusable="false">
+          <rect class="bar-accent" x="3" y="15" width="4.5" height="10" rx="2.25"/>
+          <rect class="bar-gold" x="10.5" y="9" width="4.5" height="22" rx="2.25"/>
+          <rect class="bar-accent" x="18" y="4.5" width="4.5" height="31" rx="2.25"/>
+          <rect class="bar-gold" x="25.5" y="8" width="4.5" height="24" rx="2.25"/>
+          <rect class="bar-accent" x="33" y="14" width="4.5" height="12" rx="2.25"/>
+        </svg>
+      </span>
+      <div class="brand-text">
+        <h1 data-i18n="appName">Deng</h1>
+      </div>
+    </div>
+    <div class="header-controls">
+      <div class="ui-lang-pill">
+        <span class="ui-lang-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" focusable="false"><path d="M4 6h9"/><path d="M8.5 4v2c0 3.5-2 6.5-4.5 8"/><path d="M6 9c1 2.5 3 4.5 5.5 5.5"/><path d="m12.5 20 4-9 4 9"/><path d="M14 17h5"/></svg>
+        </span>
+        <span class="ui-lang-name" id="uiLangName"></span>
+        <select id="uiLangSelect" class="ui-lang-select" aria-label="Zimanê rûkar hilbijêre" data-i18n-aria-label="interfaceLangAria">
+          <option value="kurmanji" lang="ku" dir="ltr">Kurmancî</option>
+          <option value="sorani" lang="ckb" dir="rtl">کوردیی ناوەندی</option>
+          <option value="english" lang="en" dir="ltr">English</option>
+          <option value="arabic" lang="ar" dir="rtl">العربية</option>
+          <option value="persian" lang="fa" dir="rtl">فارسی</option>
+        </select>
+      </div>
+      <button type="button" class="theme-btn" id="accentBtn">
+        <span class="theme-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" focusable="false"><path d="M12 3a9 9 0 1 0 0 18c1.7 0 2.5-1.2 2.5-2.5 0-.8-.4-1.4-.4-2.1 0-1 .8-1.9 2-1.9h1.6A2.8 2.8 0 0 0 21 11.7C21 6.9 17 3 12 3Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/></svg>
+        </span>
+      </button>
+      <button type="button" class="theme-btn" id="themeBtn">
+        <span class="theme-icon" id="themeIcon" aria-hidden="true"></span>
+      </button>
+    </div>
+  </header>

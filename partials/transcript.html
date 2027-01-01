@@ -1,0 +1,101 @@
+    <section class="transcript-card" aria-labelledby="transcriptTitle">
+      <div class="transcript-head">
+        <div class="transcript-heading">
+          <span class="transcript-kicker" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false"><path d="M9 7H5a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2v1a3 3 0 0 1-3 3"/><path d="M19 7h-4a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2v1a3 3 0 0 1-3 3"/></svg>
+          </span>
+          <h2 id="transcriptTitle" data-i18n="transcriptTitle">Nivîs</h2>
+          <button type="button" class="chip-btn icon-only edit-btn" id="editBtn" disabled>
+            <span id="editIcon" aria-hidden="true"></span>
+            <span class="sr-only" id="editLabel"></span>
+          </button>
+        </div>
+        <div class="transcript-actions" role="group" aria-label="Kirarên nivîsê" data-i18n-aria-label="actionGroupAria">
+          <button type="button" class="chip-btn icon-only" id="textSizeBtn">
+            <span class="text-size-glyph" id="textSizeGlyph" aria-hidden="true">A</span>
+            <span class="sr-only" id="textSizeLabel"></span>
+          </button>
+          <button type="button" class="chip-btn icon-only" id="findBtn" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
+            <span class="sr-only" data-i18n="findInTranscript">Search in transcript</span>
+          </button>
+          <button type="button" class="chip-btn icon-only" id="copyBtn" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 16V6a2 2 0 0 1 2-2h8"/></svg>
+            <span class="sr-only" data-i18n="copy">Kopî bike</span>
+          </button>
+          <button type="button" class="chip-btn icon-only" id="downloadBtn" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M5 20h14"/></svg>
+            <span class="sr-only" data-i18n="download">Daxe .txt</span>
+          </button>
+          <button type="button" class="chip-btn icon-only" id="downloadSrtBtn" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>
+            <span class="sr-only" data-i18n="downloadSrt">Daxe .srt</span>
+          </button>
+          <button type="button" class="chip-btn icon-only" id="downloadDocBtn" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 12h6M9 16h6"/></svg>
+            <span class="sr-only" data-i18n="downloadDoc">Download .doc</span>
+          </button>
+          <button type="button" class="chip-btn icon-only" id="printBtn" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v6H7z"/></svg>
+            <span class="sr-only" data-i18n="printText">Print</span>
+          </button>
+          <button type="button" class="chip-btn icon-only" id="shareBtn" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
+            <span class="sr-only" data-i18n="share">Parve bike</span>
+          </button>
+          <button type="button" class="chip-btn icon-only" id="readAloudBtn" disabled>
+            <span id="readAloudIcon" aria-hidden="true"></span>
+            <span class="sr-only" id="readAloudLabel" data-i18n="readAloud">Read aloud</span>
+          </button>
+          <button type="button" class="chip-btn icon-only" id="readAloudStopBtn" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg>
+            <span class="sr-only" id="readAloudStopLabel" data-i18n="readAloudStop">Stop</span>
+          </button>
+          <button type="button" class="chip-btn speed-btn" id="readAloudSpeedBtn" hidden>
+            <span id="readAloudSpeedValue" aria-hidden="true">1×</span>
+            <span class="sr-only" id="readAloudSpeedLabel" data-i18n="readAloudSpeed">Speed</span>
+          </button>
+          <button type="button" class="chip-btn icon-only" id="readAloudVoiceBtn" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 8h4"/><path d="M16 12h4"/><path d="M16 16h4"/></svg>
+            <span class="sr-only" data-i18n="voiceDialogTitle">Read-aloud voice</span>
+          </button>
+          <button type="button" class="chip-btn icon-only" id="importBtn">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M12 19v-8"/><path d="m9 14 3-3 3 3"/></svg>
+            <span class="sr-only" data-i18n="importText">Import</span>
+          </button>
+          <button type="button" class="chip-btn icon-only" id="pasteBtn">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="5" width="12" height="15" rx="2"/><path d="M9 5V3h6v3"/><path d="M10 11h4M10 15h4"/></svg>
+            <span class="sr-only" data-i18n="pasteText">Paste</span>
+          </button>
+          <button type="button" class="chip-btn icon-only chip-danger" id="clearBtn" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>
+            <span class="sr-only" data-i18n="clear">Paqij bike</span>
+          </button>
+        </div>
+      </div>
+      <div class="draft-notice" id="draftNotice" hidden>
+        <p class="draft-notice-text" data-i18n="draftRestored">A draft from your last visit was restored.</p>
+        <div class="draft-notice-actions">
+          <button type="button" class="btn btn-ghost btn-small" id="draftDiscardBtn" data-i18n="draftDiscard">Discard</button>
+          <button type="button" class="btn btn-primary btn-small" id="draftKeepBtn" data-i18n="draftKeep">Keep</button>
+        </div>
+      </div>
+      <div class="find-bar" id="findBar" role="search" hidden>
+        <input type="search" class="find-input" id="findInput" autocomplete="off" spellcheck="false" placeholder="Find in transcript…" aria-label="Find text in the transcript" data-i18n-placeholder="findPlaceholder" data-i18n-aria-label="findAria">
+        <span class="find-count" id="findCount" aria-live="polite"></span>
+        <button type="button" class="find-btn" id="findPrevBtn" aria-label="Previous match" data-i18n-aria-label="findPrevAria">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 15 6-6 6 6"/></svg>
+        </button>
+        <button type="button" class="find-btn" id="findNextBtn" aria-label="Next match" data-i18n-aria-label="findNextAria">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <button type="button" class="find-btn" id="findCloseBtn" aria-label="Close search" data-i18n-aria-label="findCloseAria">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12"/><path d="m18 6-12 12"/></svg>
+        </button>
+      </div>
+      <div class="transcript" id="transcript" dir="ltr" lang="ku" aria-label="Nivîsa axaftinê" data-i18n-aria-label="transcriptAria">
+        <p class="transcript-empty">Nivîsa te li vir dê xuya bibe.</p>
+      </div>
+      <p class="transcript-count" id="transcriptCount" hidden></p>
+      <input type="file" id="importInput" class="sr-only" tabindex="-1" accept=".txt,text/plain">
+    </section>

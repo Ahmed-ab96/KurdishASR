@@ -1,0 +1,95 @@
+  <div class="print-sheet" id="printSheet"></div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button type="button" class="toast-action" id="toastAction" hidden></button>
+  </div>
+
+  <dialog class="dialog" id="clearDialog" aria-labelledby="clearDialogTitle">
+    <div class="dialog-body">
+      <h2 id="clearDialogTitle" data-i18n="clearDialogTitle">Nivîs were paqijkirin?</h2>
+      <p data-i18n="clearDialogBody">Ev nivîs venagere.</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="clearCancelBtn" data-i18n="clearCancel">Betal</button>
+        <button type="button" class="btn btn-danger" id="clearConfirmBtn" data-i18n="clearConfirm">Paqij bike</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="dialog" id="historyClearDialog" aria-labelledby="historyClearTitle">
+    <div class="dialog-body">
+      <h2 id="historyClearTitle" data-i18n="historyClearTitle">Hemû dîrok were jêbirin?</h2>
+      <p data-i18n="historyClearBody">Hemû nivîsên tomarkirî li ser vê cîhazê dê werin jêbirin. Ev venagere.</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="historyClearCancelBtn" data-i18n="historyClearCancel">Betal</button>
+        <button type="button" class="btn btn-danger" id="historyClearConfirmBtn" data-i18n="historyClearConfirm">Hemûyan jê bibe</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="dialog" id="modelDeleteDialog" aria-labelledby="modelDeleteTitle">
+    <div class="dialog-body">
+      <h2 id="modelDeleteTitle" data-i18n="modelDeleteTitle">Model were jêbirin?</h2>
+      <p id="modelDeleteBody"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="modelDeleteCancelBtn" data-i18n="clearCancel">Betal</button>
+        <button type="button" class="btn btn-danger" id="modelDeleteConfirmBtn" data-i18n="modelDeleteConfirm">Jê bibe</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="dialog" id="importDialog" aria-labelledby="importDialogTitle">
+    <div class="dialog-body">
+      <h2 id="importDialogTitle" data-i18n="importConfirmTitle">Replace the transcript?</h2>
+      <p data-i18n="importConfirmBody">The text from the file will replace what is in the transcript now.</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="importCancelBtn" data-i18n="clearCancel">Cancel</button>
+        <button type="button" class="btn btn-danger" id="importConfirmBtn" data-i18n="importConfirm">Replace</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="dialog" id="pasteDialog" aria-labelledby="pasteDialogTitle">
+    <div class="dialog-body">
+      <h2 id="pasteDialogTitle" data-i18n="pasteConfirmTitle">Replace the transcript?</h2>
+      <p data-i18n="pasteConfirmBody">The text from the clipboard will replace what is in the transcript now.</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="pasteCancelBtn" data-i18n="clearCancel">Cancel</button>
+        <button type="button" class="btn btn-danger" id="pasteConfirmBtn" data-i18n="importConfirm">Replace</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="dialog" id="voiceDialog" aria-labelledby="voiceDialogTitle">
+    <div class="dialog-body">
+      <h2 id="voiceDialogTitle" data-i18n="voiceDialogTitle">Read-aloud voice</h2>
+      <p data-i18n="voiceDialogBody">Pick a voice for reading aloud. Voices that match the speech language are listed first.</p>
+      <div class="voice-list" id="voiceList" role="listbox" aria-labelledby="voiceDialogTitle"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="voiceCloseBtn" data-i18n="accentClose">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="dialog" id="accentDialog" aria-labelledby="accentDialogTitle">
+    <div class="dialog-body">
+      <h2 id="accentDialogTitle" data-i18n="accentDialogTitle">Accent colour</h2>
+      <div class="accent-choices" id="accentChoices" role="radiogroup" aria-labelledby="accentDialogTitle"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="accentCloseBtn" data-i18n="accentClose">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="dialog" id="historyTitleDialog" aria-labelledby="historyTitleDialogTitle">
+    <div class="dialog-body">
+      <h2 id="historyTitleDialogTitle" data-i18n="historyTitleDialogTitle">Title this entry</h2>
+      <p data-i18n="historyTitleDialogBody">A short title shown above this entry's text.</p>
+      <input type="text" class="dialog-input" id="historyTitleInput" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Title" aria-label="Entry title" data-i18n-placeholder="historyTitlePlaceholder" data-i18n-aria-label="historyTitleInputAria">
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="historyTitleClearBtn" data-i18n="historyTitleClear">Clear title</button>
+        <button type="button" class="btn btn-ghost" id="historyTitleCancelBtn" data-i18n="clearCancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="historyTitleSaveBtn" data-i18n="historyTitleSave">Save</button>
+      </div>
+    </div>
+  </dialog>

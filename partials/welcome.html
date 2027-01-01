@@ -1,0 +1,38 @@
+  <div class="welcome-sheet" id="welcomeSheet" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle" hidden>
+    <div class="welcome-inner">
+      <div class="welcome-brand">
+        <span class="brand-mark welcome-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" focusable="false">
+            <rect class="bar-accent" x="3" y="15" width="4.5" height="10" rx="2.25"/>
+            <rect class="bar-gold" x="10.5" y="9" width="4.5" height="22" rx="2.25"/>
+            <rect class="bar-accent" x="18" y="4.5" width="4.5" height="31" rx="2.25"/>
+            <rect class="bar-gold" x="25.5" y="8" width="4.5" height="24" rx="2.25"/>
+            <rect class="bar-accent" x="33" y="14" width="4.5" height="12" rx="2.25"/>
+          </svg>
+        </span>
+        <h2 class="welcome-title" id="welcomeTitle" data-i18n="appName">Deng</h2>
+        <p class="welcome-tagline" data-i18n="tagline">Axaftin bo nivîsê</p>
+      </div>
+      <ul class="welcome-steps">
+        <li>
+          <span class="welcome-step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M10 17h4"/></svg>
+          </span>
+          <span data-i18n="welcomeStepOnDevice">Transcription runs on this device.</span>
+        </li>
+        <li>
+          <span class="welcome-step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false"><path d="M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 9.5a4.5 4.5 0 0 1 0 8.5"/><path d="M12 12v8"/><path d="m9 17 3 3 3-3"/></svg>
+          </span>
+          <span data-i18n="welcomeStepOffline">Works offline after the first language download.</span>
+        </li>
+        <li>
+          <span class="welcome-step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path d="M8.5 21h7"/></svg>
+          </span>
+          <span data-i18n="welcomeStepMic">For live dictation, allow microphone access when asked.</span>
+        </li>
+      </ul>
+      <button type="button" class="btn btn-primary welcome-start" id="welcomeStartBtn" data-i18n="welcomeStart">Get started</button>
+    </div>
+  </div>

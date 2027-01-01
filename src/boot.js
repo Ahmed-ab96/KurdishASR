@@ -13,13 +13,15 @@ import { wireEvents } from "./events.js";
 
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
-  window.addEventListener("load", () => {
+  const register = () => {
     navigator.serviceWorker
       .register(new URL("../sw.js", import.meta.url), { scope: new URL("../", import.meta.url) })
       .catch(() => {
         // Offline support needs a secure context; the app still works online.
       });
-  });
+  };
+  if (document.readyState === "complete") register();
+  else window.addEventListener("load", register, { once: true });
 }
 
 export function boot() {
