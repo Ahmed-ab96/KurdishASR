@@ -211,6 +211,9 @@ const dom = {
   historyClearCancelBtn: $("historyClearCancelBtn"),
   historyClearConfirmBtn: $("historyClearConfirmBtn"),
   attributionLink: $("attributionLink"),
+  settingsBackupBtn: $("settingsBackupBtn"),
+  settingsRestoreBtn: $("settingsRestoreBtn"),
+  settingsRestoreInput: $("settingsRestoreInput"),
 };
 
 const ICONS = {
@@ -1830,6 +1833,11 @@ function renderControls() {
   dom.chooseFileBtn.disabled = !ready || busy;
   dom.fileInput.disabled = !ready || busy;
   dom.dropzone.classList.toggle("is-disabled", !ready || busy);
+  if (dom.settingsBackupBtn) dom.settingsBackupBtn.disabled = busy;
+  if (dom.settingsRestoreBtn) {
+    dom.settingsRestoreBtn.disabled =
+      busy || state.model === "downloading" || state.model === "loading";
+  }
 
   renderMode();
   renderRecordPanel();
@@ -4326,6 +4334,109 @@ async function restoreHistoryFile(file) {
   else showToast(t("historySaveFailed"), true);
 }
 
+function settingsSnapshot() {
+  return {
+    uiLang: state.uiLang,
+    speechLang: state.speechLang,
+    theme: state.theme,
+    accent: state.accent,
+    autoStopMinutes: state.autoStopMinutes,
+    speechRate: state.speechRate,
+    historySort: state.historySort,
+  };
+}
+
+function backupSettings() {
+  if (isBusy()) return;
+  try {
+    const payload = JSON.stringify(
+      {
+        app: "deng",
+        kind: "settings-backup",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        settings: settingsSnapshot(),
+      },
+      null,
+      2,
+    );
+    downloadFile(payload, "application/json;charset=utf-8", `deng-settings-${downloadStamp()}.json`);
+    showToast(t("settingsBackupDone"));
+  } catch {
+    showToast(t("settingsBackupFailed"), true);
+  }
+}
+
+async function restoreSettingsFile(file) {
+  if (!file || isBusy()) return;
+  let parsed;
+  try {
+    parsed = JSON.parse(await file.text());
+  } catch {
+    showToast(t("settingsRestoreFailed"), true);
+    return;
+  }
+  const settings =
+    parsed && typeof parsed === "object" && parsed.settings && typeof parsed.settings === "object"
+      ? parsed.settings
+      : null;
+  if (!settings) {
+    showToast(t("settingsRestoreFailed"), true);
+    return;
+  }
+  const next = {};
+  if (validUiLang(settings.uiLang)) next.uiLang = settings.uiLang;
+  if (validSpeechLang(settings.speechLang)) next.speechLang = settings.speechLang;
+  if (THEMES.includes(settings.theme)) next.theme = settings.theme;
+  if (ACCENTS.includes(settings.accent)) next.accent = settings.accent;
+  if (AUTO_STOP_OPTIONS.includes(Number(settings.autoStopMinutes))) {
+    next.autoStopMinutes = Number(settings.autoStopMinutes);
+  }
+  if (SPEECH_RATES.includes(Number(settings.speechRate))) {
+    next.speechRate = Number(settings.speechRate);
+  }
+  if (settings.historySort === "newest" || settings.historySort === "oldest") {
+    next.historySort = settings.historySort;
+  }
+  if (!Object.keys(next).length) {
+    showToast(t("settingsRestoreFailed"), true);
+    return;
+  }
+  const speechChanged = next.speechLang !== undefined && next.speechLang !== state.speechLang;
+  if (next.uiLang !== undefined) {
+    state.uiLang = next.uiLang;
+    writeStore(STORE_UI_LANG, state.uiLang);
+  }
+  if (next.speechLang !== undefined) {
+    state.speechLang = next.speechLang;
+    writeStore(STORE_SPEECH_LANG, state.speechLang);
+    recordSpeechLanguageUse(state.speechLang);
+  }
+  if (next.theme !== undefined) {
+    state.theme = next.theme;
+    writeStore(STORE_THEME, state.theme);
+  }
+  if (next.accent !== undefined) {
+    state.accent = next.accent;
+    writeStore(STORE_ACCENT, state.accent);
+  }
+  if (next.autoStopMinutes !== undefined) {
+    state.autoStopMinutes = next.autoStopMinutes;
+    writeStore(STORE_AUTO_STOP, String(state.autoStopMinutes));
+  }
+  if (next.speechRate !== undefined) {
+    state.speechRate = next.speechRate;
+    writeStore(STORE_SPEECH_RATE, String(state.speechRate));
+  }
+  if (next.historySort !== undefined) {
+    state.historySort = next.historySort;
+    writeStore(STORE_HISTORY_SORT, state.historySort);
+  }
+  applyLanguage({ save: false });
+  if (speechChanged && state.engine === "ready") switchModelForLanguage();
+  showToast(t("settingsRestored"));
+}
+
 function clearTranscript() {
   stopSpeech();
   acceptDraft();
@@ -5942,6 +6053,16 @@ function wireEvents() {
     const file = dom.historyRestoreInput.files && dom.historyRestoreInput.files[0];
     dom.historyRestoreInput.value = "";
     restoreHistoryFile(file);
+  });
+  dom.settingsBackupBtn.addEventListener("click", backupSettings);
+  dom.settingsRestoreBtn.addEventListener("click", () => {
+    if (dom.settingsRestoreBtn.disabled) return;
+    dom.settingsRestoreInput.click();
+  });
+  dom.settingsRestoreInput.addEventListener("change", () => {
+    const file = dom.settingsRestoreInput.files && dom.settingsRestoreInput.files[0];
+    dom.settingsRestoreInput.value = "";
+    restoreSettingsFile(file);
   });
   dom.historyTitleCancelBtn.addEventListener("click", () => {
     pendingHistoryTitleId = null;
