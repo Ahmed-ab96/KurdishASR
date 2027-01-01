@@ -184,6 +184,14 @@ const dom = {
   historyTools: $("historyTools"),
   historySortBtn: $("historySortBtn"),
   historySortLabel: $("historySortLabel"),
+  historySelectBtn: $("historySelectBtn"),
+  historySelectLabel: $("historySelectLabel"),
+  historyBulk: $("historyBulk"),
+  historyBulkCount: $("historyBulkCount"),
+  historySelectAllBtn: $("historySelectAllBtn"),
+  historyBulkDownloadBtn: $("historyBulkDownloadBtn"),
+  historyBulkAudioBtn: $("historyBulkAudioBtn"),
+  historyBulkDeleteBtn: $("historyBulkDeleteBtn"),
   historySummary: $("historySummary"),
   historyDownloadAllBtn: $("historyDownloadAllBtn"),
   historyDownloadDocBtn: $("historyDownloadDocBtn"),
@@ -330,6 +338,7 @@ const state = {
     ? Number(readStore(STORE_SPEECH_RATE))
     : 1,
   historySort: readStore(STORE_HISTORY_SORT) === "oldest" ? "oldest" : "newest",
+  historySelectMode: false,
   phase: "idle", // idle | preparing | recording | stopping
   status: { key: "statusEngineLoading", vars: null, tone: "active" },
   pendingRecord: null,
@@ -374,6 +383,8 @@ let draftTimer = null;
 let draftRestorePending = false;
 let audioDbPromise = null;
 const pendingAudioDeletes = new Set();
+const selectedHistoryIds = new Set();
+let historyVisibleIds = [];
 let historyAudioEl = null;
 let historyAudioUrl = null;
 let historyAudioId = null;
@@ -4803,13 +4814,211 @@ function toggleHistorySort() {
   showToast(t("historySortChanged", { order }));
 }
 
+function renderHistorySelectionUi(visible) {
+  if (!dom.historySelectBtn) return;
+  const hasItems = state.historyAvailable && state.historyItems.length > 0;
+  dom.historySelectBtn.hidden = !hasItems;
+  const mode = state.historySelectMode;
+  dom.historySelectBtn.setAttribute("aria-pressed", String(mode));
+  if (dom.historySelectLabel) {
+    dom.historySelectLabel.textContent = t(mode ? "historySelectDone" : "historySelect");
+  }
+  const selectAria = t(mode ? "historySelectDoneAria" : "historySelectAria");
+  dom.historySelectBtn.setAttribute("aria-label", selectAria);
+  dom.historySelectBtn.title = selectAria;
+  if (dom.historyBulk) dom.historyBulk.hidden = !(hasItems && mode);
+  if (!mode) return;
+  const selectedCount = selectedHistoryIds.size;
+  if (dom.historyBulkCount) {
+    dom.historyBulkCount.textContent = t("historySelectedCount", { count: selectedCount });
+  }
+  const visibleIds = visible.map((item) => item.id);
+  const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedHistoryIds.has(id));
+  if (dom.historySelectAllBtn) {
+    dom.historySelectAllBtn.textContent = t(allSelected ? "historySelectNone" : "historySelectAll");
+    dom.historySelectAllBtn.disabled = visibleIds.length === 0;
+  }
+  if (dom.historyBulkDownloadBtn) {
+    dom.historyBulkDownloadBtn.textContent = t("historyBulkDownload");
+    dom.historyBulkDownloadBtn.setAttribute("aria-label", t("historyBulkDownloadAria"));
+    dom.historyBulkDownloadBtn.disabled = selectedCount === 0;
+  }
+  if (dom.historyBulkAudioBtn) {
+    const anyAudio =
+      state.historyItems.some((item) => selectedHistoryIds.has(item.id) && item.hasAudio === true);
+    dom.historyBulkAudioBtn.textContent = t("historyBulkRemoveAudio");
+    dom.historyBulkAudioBtn.setAttribute("aria-label", t("historyBulkRemoveAudioAria"));
+    dom.historyBulkAudioBtn.disabled = !anyAudio;
+  }
+  if (dom.historyBulkDeleteBtn) {
+    dom.historyBulkDeleteBtn.textContent = t("historyBulkDelete");
+    dom.historyBulkDeleteBtn.setAttribute("aria-label", t("historyBulkDeleteAria"));
+    dom.historyBulkDeleteBtn.disabled = selectedCount === 0;
+  }
+}
+
+function toggleHistorySelectMode() {
+  state.historySelectMode = !state.historySelectMode;
+  if (!state.historySelectMode) selectedHistoryIds.clear();
+  renderHistory();
+}
+
+function finishHistorySelection() {
+  state.historySelectMode = false;
+  selectedHistoryIds.clear();
+}
+
+function toggleHistorySelection(id) {
+  if (!state.historySelectMode) return;
+  if (selectedHistoryIds.has(id)) selectedHistoryIds.delete(id);
+  else selectedHistoryIds.add(id);
+  renderHistory();
+}
+
+function toggleHistorySelectAll() {
+  if (!state.historySelectMode) return;
+  const visibleIds = historyVisibleIds;
+  if (!visibleIds.length) return;
+  const allSelected = visibleIds.every((id) => selectedHistoryIds.has(id));
+  if (allSelected) for (const id of visibleIds) selectedHistoryIds.delete(id);
+  else for (const id of visibleIds) selectedHistoryIds.add(id);
+  renderHistory();
+}
+
+function bulkDeleteSelectedHistory() {
+  if (!state.historyAvailable) return;
+  const selected = new Set(selectedHistoryIds);
+  const removed = [];
+  state.historyItems.forEach((item, index) => {
+    if (selected.has(item.id)) removed.push({ item: { ...item }, index });
+  });
+  if (!removed.length) return;
+  const removedIds = new Set(removed.map((entry) => entry.item.id));
+  state.historyItems = state.historyItems.filter((item) => !removedIds.has(item.id));
+  for (const id of removedIds) {
+    stopHistoryEntrySpeech(id);
+    if (historyAudioId === id) stopHistoryAudio();
+    pendingAudioDeletes.add(id);
+  }
+  finishHistorySelection();
+  const saved = persistHistory();
+  renderHistory();
+  if (!saved) {
+    for (const id of removedIds) {
+      pendingAudioDeletes.delete(id);
+      deleteEntryAudio(id);
+    }
+    showToast(t("historySaveFailed"), true);
+    return;
+  }
+  const count = removed.length;
+  showToast(t("historyBulkDeleted", { count }), false, {
+    label: t("undo"),
+    ariaLabel: t("historyUndoBulkDeleteAria"),
+    duration: 6000,
+    onAction: () => {
+      for (const snap of removed.slice().sort((a, b) => a.index - b.index)) {
+        pendingAudioDeletes.delete(snap.item.id);
+        if (!state.historyItems.some((item) => item.id === snap.item.id)) {
+          state.historyItems.splice(Math.min(snap.index, state.historyItems.length), 0, snap.item);
+        }
+      }
+      persistHistory();
+      renderHistory();
+      showToast(t("historyBulkRestored", { count }));
+    },
+    onExpire: () => {
+      for (const id of removedIds) {
+        pendingAudioDeletes.delete(id);
+        deleteEntryAudio(id);
+      }
+    },
+  });
+}
+
+function bulkDownloadSelectedHistory() {
+  if (!state.historyAvailable) return;
+  const selectedItems = state.historyItems.filter((item) => selectedHistoryIds.has(item.id));
+  if (!selectedItems.length) return;
+  try {
+    const text = selectedItems
+      .map((item) => {
+        const heading = `${formatHistoryTime(item.ts)} · ${speechMeta(item.lang).label}`;
+        const titleLine = item.title ? `${item.title}\n` : "";
+        return `${titleLine}${heading}\n${item.text}`;
+      })
+      .join("\n\n");
+    downloadFile(text, "text/plain;charset=utf-8", `deng-history-${downloadStamp()}.txt`);
+    finishHistorySelection();
+    renderHistory();
+    showToast(t("historyBulkDownloaded"));
+  } catch {
+    showToast(t("historyBulkDownloadFailed"), true);
+  }
+}
+
+function bulkRemoveAudioSelectedHistory() {
+  if (!state.historyAvailable) return;
+  const targets = state.historyItems.filter(
+    (item) => selectedHistoryIds.has(item.id) && item.hasAudio === true,
+  );
+  if (!targets.length) return;
+  const savedAudio = targets.map((item) => ({ id: item.id, duration: item.audioDuration }));
+  for (const item of targets) {
+    if (historyAudioId === item.id) stopHistoryAudio();
+    pendingAudioDeletes.add(item.id);
+    item.hasAudio = false;
+    delete item.audioDuration;
+  }
+  finishHistorySelection();
+  persistHistory();
+  renderHistory();
+  showToast(t("historyBulkAudioDeleted"), false, {
+    label: t("undo"),
+    ariaLabel: t("historyUndoBulkAudioAria"),
+    duration: 6000,
+    onAction: () => {
+      let restoredAny = false;
+      for (const saved of savedAudio) {
+        pendingAudioDeletes.delete(saved.id);
+        const entry = state.historyItems.find((candidate) => candidate.id === saved.id);
+        if (!entry) continue;
+        entry.hasAudio = true;
+        if (
+          typeof saved.duration === "number" &&
+          Number.isFinite(saved.duration) &&
+          saved.duration > 0
+        ) {
+          entry.audioDuration = saved.duration;
+        }
+        restoredAny = true;
+      }
+      if (restoredAny) {
+        persistHistory();
+        renderHistory();
+      }
+      showToast(t("historyBulkAudioRestored"));
+    },
+    onExpire: () => {
+      for (const saved of savedAudio) {
+        pendingAudioDeletes.delete(saved.id);
+        deleteEntryAudio(saved.id);
+      }
+    },
+  });
+}
+
 function renderHistory() {
   if (!dom.historyList || !dom.historyToggle) return;
   const available = state.historyAvailable;
   const items = state.historyItems;
+  for (const id of [...selectedHistoryIds]) {
+    if (!items.some((item) => item.id === id)) selectedHistoryIds.delete(id);
+  }
   if (!items.length) {
     state.historyQuery = "";
     state.historyLangFilter = null;
+    finishHistorySelection();
   }
   const showSearch = available && items.length > 0;
   if (dom.historySummary) {
@@ -4839,6 +5048,7 @@ function renderHistory() {
   dom.historyFilters.innerHTML = "";
   if (dom.historyTools) dom.historyTools.hidden = !showSearch;
   renderHistorySortButton();
+  renderHistorySelectionUi([]);
   dom.historyToggle.checked = available && state.historyEnabled;
   dom.historyToggle.disabled = !available;
   dom.historyClearAllBtn.hidden = !available || items.length === 0;
@@ -4918,6 +5128,8 @@ function renderHistory() {
           (typeof item.title === "string" && item.title.toLowerCase().includes(query)),
       )
     : filtered;
+  historyVisibleIds = visible.map((item) => item.id);
+  renderHistorySelectionUi(visible);
   if (!visible.length) {
     dom.historyList.hidden = true;
     dom.historyEmpty.hidden = false;
@@ -4932,6 +5144,7 @@ function renderHistory() {
     const lang = speechMeta(item.lang);
     const li = document.createElement("li");
     li.className = "history-item";
+    if (state.historySelectMode && selectedHistoryIds.has(item.id)) li.classList.add("is-selected");
 
     const head = document.createElement("div");
     head.className = "history-item-head";
@@ -4945,6 +5158,20 @@ function renderHistory() {
     }
     const meta = document.createElement("div");
     meta.className = "history-meta";
+    if (state.historySelectMode) {
+      const selectToggle = document.createElement("button");
+      selectToggle.type = "button";
+      selectToggle.className = "history-select-toggle";
+      selectToggle.dataset.historyAction = "select";
+      selectToggle.dataset.historyId = item.id;
+      selectToggle.setAttribute("role", "checkbox");
+      const checked = selectedHistoryIds.has(item.id);
+      selectToggle.setAttribute("aria-checked", String(checked));
+      selectToggle.setAttribute("aria-label", t("historySelectEntryAria"));
+      selectToggle.title = t("historySelectEntryAria");
+      if (checked) selectToggle.innerHTML = ICONS.check;
+      meta.appendChild(selectToggle);
+    }
     if (item.pinned === true) {
       const pinMark = document.createElement("span");
       pinMark.className = "history-pin-mark";
@@ -5129,7 +5356,10 @@ function renderHistory() {
     openBtn.className = "chip-btn";
     openBtn.dataset.historyAction = "open";
     openBtn.dataset.historyId = item.id;
-    openBtn.setAttribute("aria-label", t("historyOpenAria"));
+    openBtn.setAttribute(
+      "aria-label",
+      t(state.historySelectMode ? "historySelectEntryAria" : "historyOpenAria"),
+    );
     const openIcon = document.createElement("span");
     openIcon.setAttribute("aria-hidden", "true");
     openIcon.innerHTML = ICONS.historyOpen;
@@ -5334,6 +5564,7 @@ function deleteHistoryEntry(id) {
   if (index === -1) return;
   const snapshot = { ...state.historyItems[index] };
   state.historyItems.splice(index, 1);
+  selectedHistoryIds.delete(id);
   stopHistoryEntrySpeech(id);
   if (historyAudioId === id) stopHistoryAudio();
   pendingAudioDeletes.add(id);
@@ -5369,6 +5600,7 @@ function clearAllHistory() {
   if (!state.historyAvailable) return;
   stopHistoryAudio();
   stopSpeech();
+  finishHistorySelection();
   state.historyItems = [];
   clearEntryAudio();
   const saved = persistHistory();
@@ -5625,6 +5857,11 @@ function wireEvents() {
     renderHistory();
   });
   dom.historySortBtn.addEventListener("click", toggleHistorySort);
+  dom.historySelectBtn.addEventListener("click", toggleHistorySelectMode);
+  dom.historySelectAllBtn.addEventListener("click", toggleHistorySelectAll);
+  dom.historyBulkDeleteBtn.addEventListener("click", bulkDeleteSelectedHistory);
+  dom.historyBulkDownloadBtn.addEventListener("click", bulkDownloadSelectedHistory);
+  dom.historyBulkAudioBtn.addEventListener("click", bulkRemoveAudioSelectedHistory);
   dom.autoLangToggle.addEventListener("change", () => {
     setAutoLanguageEnabled(dom.autoLangToggle.checked);
   });
@@ -5635,11 +5872,15 @@ function wireEvents() {
     const btn = event.target.closest("[data-history-action]");
     if (!btn) return;
     const id = btn.dataset.historyId;
-    if (btn.dataset.historyAction === "audio") toggleHistoryAudio(id);
+    if (btn.dataset.historyAction === "select") toggleHistorySelection(id);
+    else if (btn.dataset.historyAction === "audio") toggleHistoryAudio(id);
     else if (btn.dataset.historyAction === "audio-download") downloadHistoryEntryAudio(id);
     else if (btn.dataset.historyAction === "audio-share") shareHistoryEntryAudio(id);
     else if (btn.dataset.historyAction === "audio-delete") deleteHistoryEntryAudio(id);
-    else if (btn.dataset.historyAction === "open") openHistoryEntry(id);
+    else if (btn.dataset.historyAction === "open") {
+      if (state.historySelectMode) toggleHistorySelection(id);
+      else openHistoryEntry(id);
+    }
     else if (btn.dataset.historyAction === "speak") toggleHistoryEntrySpeech(id);
     else if (btn.dataset.historyAction === "speak-stop") stopHistoryEntrySpeech(id);
     else if (btn.dataset.historyAction === "pin") toggleHistoryPinned(id);

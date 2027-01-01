@@ -357,6 +357,19 @@
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14"/><path d="m5 8 3-3 3 3"/><path d="M16 19V5"/><path d="m13 16 3 3 3-3"/></svg>
             <span id="historySortLabel"></span>
           </button>
+          <button type="button" class="chip-btn history-select-btn" id="historySelectBtn" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12.5 2.8 2.8L16 9.5"/></svg>
+            <span id="historySelectLabel"></span>
+          </button>
+        </div>
+        <div class="history-bulk" id="historyBulk" hidden role="group">
+          <span class="history-bulk-count" id="historyBulkCount" aria-live="polite"></span>
+          <div class="history-bulk-actions">
+            <button type="button" class="chip-btn" id="historySelectAllBtn"></button>
+            <button type="button" class="chip-btn" id="historyBulkDownloadBtn"></button>
+            <button type="button" class="chip-btn" id="historyBulkAudioBtn"></button>
+            <button type="button" class="chip-btn chip-danger" id="historyBulkDeleteBtn"></button>
+          </div>
         </div>
         <ul class="history-list" id="historyList" aria-label="Nivîsên tomarkirî" data-i18n-aria-label="historyListAria" hidden></ul>
         <p class="history-empty" id="historyEmpty" hidden></p>
