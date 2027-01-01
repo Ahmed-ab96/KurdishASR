@@ -1390,6 +1390,46 @@ function resetTimer() {
   dom.timer.textContent = "00:00";
 }
 
+let wakeLockSentinel = null;
+let wakeLockWanted = false;
+
+async function acquireWakeLock() {
+  wakeLockWanted = true;
+  if (!("wakeLock" in navigator)) return;
+  if (wakeLockSentinel) {
+    if (!wakeLockSentinel.released) return;
+    wakeLockSentinel = null;
+  }
+  if (document.visibilityState !== "visible") return;
+  try {
+    const sentinel = await navigator.wakeLock.request("screen");
+    if (!wakeLockWanted) {
+      const release = sentinel.release();
+      if (release && typeof release.catch === "function") release.catch(() => {});
+      return;
+    }
+    wakeLockSentinel = sentinel;
+    sentinel.addEventListener("release", () => {
+      if (wakeLockSentinel === sentinel) wakeLockSentinel = null;
+    });
+  } catch {
+    wakeLockSentinel = null;
+  }
+}
+
+function releaseWakeLock() {
+  wakeLockWanted = false;
+  const sentinel = wakeLockSentinel;
+  wakeLockSentinel = null;
+  if (!sentinel) return;
+  try {
+    const result = sentinel.release();
+    if (result && typeof result.catch === "function") result.catch(() => {});
+  } catch {
+    // the lock is already gone
+  }
+}
+
 // ---------- Worker ----------
 
 function browserSupported() {
@@ -1543,6 +1583,7 @@ function onWorkerMessage(event) {
     state.activeRecording = null;
     resetTimer();
     resetWaveform();
+    releaseWakeLock();
     setupPlayback(rec ? rec.chunks : null, rec ? rec.sid : null);
     renderAll();
     renderTranscript();
@@ -2206,6 +2247,7 @@ function handleEvents(events, sid) {
 
 function handleLiveError(statusKey) {
   const rec = state.activeRecording || state.pendingRecord;
+  releaseWakeLock();
   if (rec && rec.micHandle) {
     closeMicrophone(rec.micHandle);
     rec.micHandle = null;
@@ -2351,6 +2393,7 @@ async function startRecordingFlow() {
     state.activeRecording = pending;
     state.pendingRecord = null;
     state.phase = "recording";
+    acquireWakeLock();
     startTimer();
     setStatus("listening", null, "active");
     renderAll();
@@ -2388,11 +2431,13 @@ async function startRecordingFlow() {
     }
     resetTimer();
     resetWaveform();
+    releaseWakeLock();
     renderAll();
   }
 }
 
 function cancelPendingRecord() {
+  releaseWakeLock();
   const pending = state.pendingRecord;
   if (pending) {
     pending.cancelled = true;
@@ -2419,6 +2464,7 @@ function cancelPendingRecord() {
 
 function stopRecording() {
   if (state.phase !== "recording" || !state.activeRecording) return;
+  releaseWakeLock();
   const rec = state.activeRecording;
   rec.ready = false;
   rec.cancelled = true;
@@ -3530,6 +3576,12 @@ function wireEvents() {
   });
   dom.modelDeleteDialog.addEventListener("click", (event) => {
     if (event.target === dom.modelDeleteDialog) dom.modelDeleteDialog.close();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && state.phase === "recording") {
+      acquireWakeLock();
+    }
   });
 
   window.addEventListener("online", () => {

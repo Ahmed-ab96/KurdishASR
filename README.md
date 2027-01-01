@@ -41,6 +41,8 @@ During a live recording the app loads tinyasr's tinylid language-id model (`tiny
 
 The switch under the language controls turns this detection on or off. It is on by default and remembered on the device under `kstt-auto-lang`. While it is off, recordings stay in the chosen speech language, the status line never shows a detected language, and the tinylid model is neither loaded nor downloaded.
 
+While a live recording is running the app asks for a screen wake lock so the phone does not sleep mid-dictation, takes it again if the app returns to the foreground while still recording, and releases it on Stop or cancel. Browsers without the Screen Wake Lock API record exactly as before.
+
 ## Playing back the last recording
 
 After a live recording stops, its audio (the same 16 kHz mono audio the engine heard) is kept in memory and a compact play/pause control with a progress bar appears below the recorder. It hides when a new recording starts, in upload mode and when there is no recording yet, and its labels follow the interface language. Beside the playback control, **Download .wav** saves that same audio as `deng-<date>.wav`, with a toast confirming the save; the button is disabled while the transcript is busy. While that recording's playback is available, tapping a word from it in the transcript seeks playback to that word's start and plays from there, and the word being spoken is highlighted as playback moves; words without timestamps or from another transcript do nothing, and the highlight clears when playback stops.
@@ -82,7 +84,7 @@ The **Share** button in the transcript actions opens the device's share sheet wi
 4. If the app shell is cached but the chosen language's model was never downloaded, opening offline shows the localized “connect once” message and disables file/record until a connection is available.
 5. Browser storage can be cleared by the user or the OS; one online visit is then needed to restore the caches.
 
-The service worker uses relative paths and a versioned shell cache (`kstt-shell-v35`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
+The service worker uses relative paths and a versioned shell cache (`kstt-shell-v36`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
 
 ## Running locally
 
