@@ -3288,6 +3288,18 @@ function stopHistoryAudio() {
   renderHistory();
 }
 
+async function deleteHistoryEntryAudio(entryId) {
+  const item = state.historyItems.find((entry) => entry.id === entryId);
+  if (!item || item.hasAudio !== true) return;
+  if (historyAudioId === entryId) stopHistoryAudio();
+  await deleteEntryAudio(entryId);
+  item.hasAudio = false;
+  delete item.audioDuration;
+  persistHistory();
+  renderHistory();
+  showToast(t("historyAudioDeleted"));
+}
+
 async function downloadHistoryEntryAudio(entryId) {
   const item = state.historyItems.find((entry) => entry.id === entryId);
   if (!item || item.hasAudio !== true) return;
@@ -3577,6 +3589,20 @@ function renderHistory() {
       audioDownloadText.textContent = t("recordingDownload");
       audioDownloadBtn.append(audioDownloadIcon, audioDownloadText);
       actions.appendChild(audioDownloadBtn);
+
+      const audioDeleteBtn = document.createElement("button");
+      audioDeleteBtn.type = "button";
+      audioDeleteBtn.className = "chip-btn chip-danger";
+      audioDeleteBtn.dataset.historyAction = "audio-delete";
+      audioDeleteBtn.dataset.historyId = item.id;
+      audioDeleteBtn.setAttribute("aria-label", t("historyAudioDeleteAria"));
+      const audioDeleteIcon = document.createElement("span");
+      audioDeleteIcon.setAttribute("aria-hidden", "true");
+      audioDeleteIcon.innerHTML = ICONS.historyDelete;
+      const audioDeleteText = document.createElement("span");
+      audioDeleteText.textContent = t("historyAudioDelete");
+      audioDeleteBtn.append(audioDeleteIcon, audioDeleteText);
+      actions.appendChild(audioDeleteBtn);
     }
 
     const openBtn = document.createElement("button");
@@ -3906,6 +3932,7 @@ function wireEvents() {
     const id = btn.dataset.historyId;
     if (btn.dataset.historyAction === "audio") toggleHistoryAudio(id);
     else if (btn.dataset.historyAction === "audio-download") downloadHistoryEntryAudio(id);
+    else if (btn.dataset.historyAction === "audio-delete") deleteHistoryEntryAudio(id);
     else if (btn.dataset.historyAction === "open") openHistoryEntry(id);
     else if (btn.dataset.historyAction === "copy") copyHistoryEntry(id);
     else if (btn.dataset.historyAction === "share") shareHistoryEntry(id);
