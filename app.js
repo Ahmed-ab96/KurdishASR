@@ -15,6 +15,7 @@ const STORE_AUTO_LANG = "kstt-auto-lang";
 const STORE_RECENT_SPEECH = "kstt-recent-langs";
 const STORE_HISTORY_ENABLED = "kstt-history-enabled";
 const STORE_TEXT_SIZE = "kstt-text-size";
+const STORE_AUTO_STOP = "kstt-auto-stop";
 const STORE_DRAFT = "kstt-draft-v1";
 const HISTORY_KEY = "kstt-history-v1";
 const MAX_HISTORY = 50;
@@ -22,6 +23,7 @@ const AUDIO_DB = "kstt-audio-v1";
 const AUDIO_STORE = "audio";
 const THEMES = ["system", "light", "dark"];
 const TEXT_SIZES = ["small", "normal", "large"];
+const AUTO_STOP_OPTIONS = [0, 1, 5, 10, 30];
 const TEXT_SIZE_LABEL_KEYS = {
   small: "textSizeSmall",
   normal: "textSizeNormal",
@@ -57,6 +59,9 @@ const dom = {
   speechLangSelect: $("speechLangSelect"),
   speechLangName: $("speechLangName"),
   autoLangToggle: $("autoLangToggle"),
+  autoStopRow: $("autoStopRow"),
+  autoStopValue: $("autoStopValue"),
+  autoStopSelect: $("autoStopSelect"),
   modelCard: $("modelCard"),
   modelTitle: $("modelTitle"),
   modelBadge: $("modelBadge"),
@@ -275,6 +280,9 @@ const state = {
     : "normal",
   recentSpeechLangs: loadRecentSpeechLangs(),
   autoLangEnabled: readStore(STORE_AUTO_LANG) !== "0",
+  autoStopMinutes: AUTO_STOP_OPTIONS.includes(Number(readStore(STORE_AUTO_STOP)))
+    ? Number(readStore(STORE_AUTO_STOP))
+    : 0,
   phase: "idle", // idle | preparing | recording | stopping
   status: { key: "statusEngineLoading", vars: null, tone: "active" },
   pendingRecord: null,
@@ -320,6 +328,7 @@ let historyAudioEl = null;
 let historyAudioUrl = null;
 let historyAudioId = null;
 let fileSeq = 0;
+let autoStopTriggered = false;
 let toastTimer = null;
 let timerInterval = null;
 let timerStart = 0;
@@ -1301,6 +1310,49 @@ function renderMode() {
   dom.modeToggleBtn.setAttribute("aria-label", label);
   dom.modeToggleBtn.title = label;
   renderPlayback();
+  renderAutoStop();
+}
+
+let autoStopLangSignature = "";
+
+function buildAutoStopOptions() {
+  if (!dom.autoStopSelect) return;
+  dom.autoStopSelect.innerHTML = "";
+  for (const minutes of AUTO_STOP_OPTIONS) {
+    const option = document.createElement("option");
+    option.value = String(minutes);
+    option.textContent = minutes === 0 ? t("autoStopOff") : t("autoStopMinutes", { minutes });
+    dom.autoStopSelect.appendChild(option);
+  }
+  dom.autoStopLangSignature = state.uiLang;
+}
+
+function renderAutoStop() {
+  if (!dom.autoStopRow) return;
+  const show = state.mode === "speak";
+  dom.autoStopRow.hidden = !show;
+  if (!show) return;
+  if (autoStopLangSignature !== state.uiLang) buildAutoStopOptions();
+  const minutes = state.autoStopMinutes;
+  if (dom.autoStopSelect) {
+    dom.autoStopSelect.value = String(minutes);
+    dom.autoStopSelect.disabled = state.phase !== "idle" || state.engine !== "ready";
+  }
+  dom.autoStopRow.classList.toggle("is-off", minutes === 0);
+  if (dom.autoStopValue) {
+    dom.autoStopValue.textContent = minutes > 0 ? t("autoStopMinutes", { minutes }) : t("autoStopOff");
+  }
+}
+
+function setAutoStopMinutes(minutes) {
+  if (!AUTO_STOP_OPTIONS.includes(minutes)) return;
+  if (state.phase !== "idle") {
+    renderAutoStop();
+    return;
+  }
+  state.autoStopMinutes = minutes;
+  writeStore(STORE_AUTO_STOP, String(minutes));
+  renderAutoStop();
 }
 
 function renderPlayback() {
@@ -1893,6 +1945,15 @@ function pushLevel(level) {
 function updateTimer() {
   const elapsed = Math.max(0, Math.floor(timerBase + (performance.now() - timerStart) / 1000));
   dom.timer.textContent = formatClock(elapsed);
+  checkAutoStop(elapsed);
+}
+
+function checkAutoStop(elapsed) {
+  if (autoStopTriggered || state.phase !== "recording") return;
+  const limit = state.autoStopMinutes * 60;
+  if (!limit || elapsed < limit) return;
+  autoStopTriggered = true;
+  stopRecording();
 }
 
 function startTimer() {
@@ -2131,6 +2192,11 @@ function onWorkerMessage(event) {
     if (finishKey) setStatus(finishKey, null, "error");
     else if (transcript.hasCommitted()) setStatus("statusStopped", null, "success");
     else setStatus("noSpeech", null, "neutral");
+    if (autoStopTriggered && !finishKey) {
+      setStatus("autoStopReached", null, "neutral");
+      showToast(t("autoStopReached"));
+    }
+    autoStopTriggered = false;
     showTranscriptionNotification(finishKey ? "error" : "done");
   }
 }
@@ -2874,6 +2940,7 @@ function makeMicCallbacks(pending) {
 async function startRecordingFlow() {
   if (state.phase !== "idle" || state.engine !== "ready" || state.fileJob) return;
   stopSpeech();
+  autoStopTriggered = false;
   ensureNotificationPermission();
   hidePlayback();
   acceptDraft();
@@ -4746,6 +4813,9 @@ function wireEvents() {
   });
   dom.autoLangToggle.addEventListener("change", () => {
     setAutoLanguageEnabled(dom.autoLangToggle.checked);
+  });
+  dom.autoStopSelect.addEventListener("change", () => {
+    setAutoStopMinutes(Number(dom.autoStopSelect.value));
   });
   dom.historyList.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-history-action]");

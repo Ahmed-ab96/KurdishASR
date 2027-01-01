@@ -577,6 +577,92 @@ a:focus-visible,
   line-height: 1.3;
 }
 
+.auto-stop-row {
+  display: flex;
+  justify-content: center;
+}
+
+.auto-stop-row[hidden] {
+  display: none;
+}
+
+.auto-stop-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  overflow: hidden;
+}
+
+.auto-stop-row.is-off .auto-stop-pill {
+  color: var(--faint);
+  opacity: 0.78;
+}
+
+.auto-stop-pill:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.auto-stop-pill:has(.auto-stop-select:disabled) {
+  opacity: 0.55;
+}
+
+.auto-stop-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.auto-stop-icon svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.auto-stop-label {
+  white-space: nowrap;
+}
+
+.auto-stop-value {
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.auto-stop-row.is-off .auto-stop-value {
+  color: var(--faint);
+  font-weight: 500;
+}
+
+.auto-stop-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.auto-stop-select:disabled {
+  cursor: not-allowed;
+}
+
 .playback {
   display: flex;
   align-items: center;
