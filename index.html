@@ -253,6 +253,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M12 19v-8"/><path d="m9 14 3-3 3 3"/></svg>
             <span class="sr-only" data-i18n="importText">Import</span>
           </button>
+          <button type="button" class="chip-btn icon-only" id="pasteBtn">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="5" width="12" height="15" rx="2"/><path d="M9 5V3h6v3"/><path d="M10 11h4M10 15h4"/></svg>
+            <span class="sr-only" data-i18n="pasteText">Paste</span>
+          </button>
           <button type="button" class="chip-btn icon-only chip-danger" id="clearBtn" disabled>
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>
             <span class="sr-only" data-i18n="clear">Paqij bike</span>
@@ -393,6 +397,17 @@
       <div class="dialog-actions">
         <button type="button" class="btn btn-ghost" id="importCancelBtn" data-i18n="clearCancel">Cancel</button>
         <button type="button" class="btn btn-danger" id="importConfirmBtn" data-i18n="importConfirm">Replace</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="dialog" id="pasteDialog" aria-labelledby="pasteDialogTitle">
+    <div class="dialog-body">
+      <h2 id="pasteDialogTitle" data-i18n="pasteConfirmTitle">Replace the transcript?</h2>
+      <p data-i18n="pasteConfirmBody">The text from the clipboard will replace what is in the transcript now.</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="pasteCancelBtn" data-i18n="clearCancel">Cancel</button>
+        <button type="button" class="btn btn-danger" id="pasteConfirmBtn" data-i18n="importConfirm">Replace</button>
       </div>
     </div>
   </dialog>

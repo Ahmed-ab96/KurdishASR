@@ -143,6 +143,10 @@ const dom = {
   readAloudSpeedBtn: $("readAloudSpeedBtn"),
   readAloudSpeedValue: $("readAloudSpeedValue"),
   importBtn: $("importBtn"),
+  pasteBtn: $("pasteBtn"),
+  pasteDialog: $("pasteDialog"),
+  pasteCancelBtn: $("pasteCancelBtn"),
+  pasteConfirmBtn: $("pasteConfirmBtn"),
   importInput: $("importInput"),
   importDialog: $("importDialog"),
   importCancelBtn: $("importCancelBtn"),
@@ -332,6 +336,7 @@ let modelPromise = null;
 let modelCacheScan = null;
 let pendingModelDelete = null;
 let pendingImportFile = null;
+let pendingPasteText = null;
 let pendingHistoryTitleId = null;
 let lidPromise = null;
 let pendingLidLoad = null;
@@ -1294,6 +1299,9 @@ function renderActions() {
   dom.shareBtn.setAttribute("aria-label", t("shareAria"));
   dom.importBtn.disabled = blocked;
   dom.importBtn.setAttribute("aria-label", t("importAria"));
+  dom.pasteBtn.disabled = blocked;
+  dom.pasteBtn.setAttribute("aria-label", t("pasteAria"));
+  dom.pasteBtn.title = t("pasteAria");
   if (dom.findBtn) {
     dom.findBtn.disabled = state.editing || !hasText;
     dom.findBtn.setAttribute("aria-label", t("findInTranscript"));
@@ -4204,6 +4212,60 @@ function onImportChosen(file) {
   }
 }
 
+function applyPastedText(text) {
+  const clean = typeof text === "string" ? text.trim() : "";
+  if (!clean) return;
+  stopSpeech();
+  acceptDraft();
+  transcript.loadText(clean);
+  state.followTranscript = true;
+  renderTranscript();
+  renderAll();
+  flushDraftSave();
+  showToast(t("pasteDone"));
+}
+
+async function onPasteClick() {
+  if (isBusy()) return;
+  if (!navigator.clipboard || typeof navigator.clipboard.readText !== "function") {
+    showToast(t("pasteUnavailable"), true);
+    return;
+  }
+  let text;
+  try {
+    text = await navigator.clipboard.readText();
+  } catch {
+    showToast(t("pasteUnavailable"), true);
+    return;
+  }
+  if (isBusy()) return;
+  const clean = typeof text === "string" ? text.trim() : "";
+  if (!clean) {
+    showToast(t("pasteEmpty"), true);
+    return;
+  }
+  if (!transcript.hasText()) {
+    applyPastedText(clean);
+    return;
+  }
+  pendingPasteText = clean;
+  if (dom.pasteDialog && typeof dom.pasteDialog.showModal === "function") {
+    dom.pasteDialog.showModal();
+  } else if (window.confirm(t("pasteConfirmTitle"))) {
+    const pending = pendingPasteText;
+    pendingPasteText = null;
+    applyPastedText(pending);
+  } else {
+    pendingPasteText = null;
+  }
+}
+
+function confirmPaste() {
+  const text = pendingPasteText;
+  pendingPasteText = null;
+  if (text) applyPastedText(text);
+}
+
 // ---------- Local history ----------
 
 function openAudioDb() {
@@ -5186,6 +5248,21 @@ function wireEvents() {
   dom.importDialog.addEventListener("click", (event) => {
     if (event.target === dom.importDialog) dom.importDialog.close();
   });
+  dom.pasteBtn.addEventListener("click", onPasteClick);
+  dom.pasteCancelBtn.addEventListener("click", () => {
+    pendingPasteText = null;
+    dom.pasteDialog.close();
+  });
+  dom.pasteConfirmBtn.addEventListener("click", () => {
+    dom.pasteDialog.close();
+    confirmPaste();
+  });
+  dom.pasteDialog.addEventListener("click", (event) => {
+    if (event.target === dom.pasteDialog) {
+      pendingPasteText = null;
+      dom.pasteDialog.close();
+    }
+  });
   dom.editBtn.addEventListener("click", () => {
     if (state.editing) finishEditing(true);
     else startEditing();
@@ -5415,6 +5492,13 @@ function wireEvents() {
       event.preventDefault();
       pendingHistoryTitleId = null;
       dom.historyTitleDialog.close();
+    });
+  }
+  if (dom.pasteDialog) {
+    dom.pasteDialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      pendingPasteText = null;
+      dom.pasteDialog.close();
     });
   }
 }
