@@ -9,9 +9,18 @@
 .segmented button { border-radius: 99px; }
 .segmented button[aria-pressed="true"], .segmented button[aria-pressed="true"]:hover:not(:disabled) { background: var(--ink); color: var(--on-ink); }
 .theme-btn { border-radius: 50%; border: 0; box-shadow: var(--shadow-sm); }
-.control-card { display: grid; grid-template-columns: minmax(0, 1fr) 132px; width: 100%; max-width: 380px; margin-inline: auto; box-sizing: border-box; gap: 10px; padding: 0; background: transparent; border: 0; box-shadow: none; }
-.control-card .speech-lang { width: 100%; min-width: 0; }
-.mode-switch { width: 132px; height: 52px; justify-content: center; white-space: nowrap; border-radius: 99px; background: var(--surface); border: 0; box-shadow: var(--shadow-sm); }
+.control-card { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; width: 100%; box-sizing: border-box; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow-sm); }
+.control-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.control-row-secondary { justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.control-card .speech-lang { flex: 1 1 auto; width: auto; min-width: 0; min-height: 46px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); box-shadow: none; }
+.control-card .mode-switch { flex: none; width: auto; min-width: 96px; height: 46px; min-height: 46px; padding: 0 14px; justify-content: center; white-space: nowrap; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); box-shadow: none; }
+.control-row-secondary .auto-lang-toggle { flex: 1 1 auto; justify-content: flex-start; min-width: 0; }
+.control-row-secondary .auto-stop-row { flex: none; }
+.control-card .auto-stop-pill { background: var(--bg); }
+.models-open-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--muted); font: inherit; font-size: 0.76rem; font-weight: 700; cursor: pointer; }
+.models-open-btn:hover { background: var(--line); color: var(--text); }
+.models-open-icon { display: inline-flex; }
+.models-open-btn svg { width: 16px; height: 16px; }
 
 /* Recorder: button, one halo, sparse bars. --level follows the newest bar */
 .speak-panel:not([hidden]), .upload-panel:not([hidden]) { height: 250px; min-height: 250px; display: flex; flex-direction: column; justify-content: center; }
@@ -41,6 +50,11 @@
 .status-bar[data-tone="error"] { white-space: normal; }
 .status-dot { transform: scale(0.7); }
 
+/* Recorder card and playback footer */
+.recorder-card { position: relative; overflow: hidden; padding: 0; }
+.recorder-card .speak-panel { padding-top: 4px; }
+.recorder-card .playback { max-width: none; margin: 0; padding: 8px 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: var(--bg); box-shadow: none; }
+
 /* Upload, same height as the recorder */
 .upload-panel .dropzone { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; }
 .upload-panel .drop-desc { display: none; }
@@ -49,23 +63,53 @@
 /* Transcript */
 .transcript-card { border-radius: 22px; border: 1px solid var(--line); box-shadow: var(--shadow-sm); overflow: hidden; }
 .transcript-card .transcript-head { border-bottom: 1px solid var(--line); }
-.transcript-actions .chip-btn, .transcript-heading .edit-btn { background: transparent; border-color: transparent; }
+.transcript-heading .edit-btn { background: transparent; border-color: transparent; }
+.transcript-actions .chip-btn { flex: 0 0 auto; width: auto; min-height: 42px; padding: 0 12px; gap: 6px; border-radius: 99px; background: var(--surface-2); border-color: var(--line); }
+.transcript-actions .chip-btn svg { width: 16px; height: 16px; }
 .transcript { min-height: 180px; font-size: 1.15rem; line-height: 2; }
 
 /* History sheet and footer */
 .history-card { border-radius: 30px 30px 14px 14px; border: 1px solid var(--line); padding-top: 14px; }
 .history-card::before { content: ""; display: block; position: static; width: 44px; height: 5px; margin: 0 auto 6px; border-radius: 99px; background: var(--line-strong); }
+.history-menu-btn { border-radius: 999px; }
 .history-item { position: relative; border-radius: 18px; border: 1px solid var(--line); background: var(--bg); box-shadow: none; cursor: pointer; }
 .history-item:has([data-history-action="open"]:active) { background: var(--accent-soft); }
 .history-lang { border-radius: 99px; background: var(--accent-soft); color: var(--accent); padding: 2px 10px; }
-.history-item-actions { display: flex; justify-content: flex-end; gap: 12px; }
-.history-card .history-item-actions [data-history-action] { flex: none; width: 44px; height: 44px; min-width: 44px; padding: 0; justify-content: center; border-radius: 50%; }
-.history-item-actions [data-history-action] > span + span { display: none; }
-/* The open button's overlay makes the whole card tappable. It stays unpositioned so the overlay fills the card */
-.history-card .history-item-actions [data-history-action="open"] { position: static; transform: none; }
-[data-history-action="open"]::after { content: ""; position: absolute; inset: 0; border-radius: 18px; }
-.history-card .history-item-actions [data-history-action]:not([data-history-action="open"]) { position: relative; z-index: 1; }
+.history-item-text { -webkit-line-clamp: 3; }
+.history-item-actions { display: flex; align-items: center; gap: 8px; }
+.history-card .history-item-actions .chip-btn,
+.history-card .history-item-actions .history-select-toggle { flex: 0 0 auto; width: auto; min-width: 0; height: 40px; min-height: 40px; padding: 0 12px; border-radius: 999px; gap: 6px; font-size: 0.76rem; }
+.history-card .history-item-actions .history-entry-primary { flex: 1 1 auto; justify-content: center; }
+.history-card .history-item-actions .history-select-toggle { display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid var(--line-strong); background: var(--surface); color: var(--text); }
+.history-card .history-item-actions .history-select-toggle[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/* The open/select button's overlay makes the whole card tappable. It stays unpositioned so the overlay fills the card */
+.history-card .history-item-actions [data-history-action="open"],
+.history-card .history-item-actions [data-history-action="select"] { position: static; transform: none; }
+[data-history-action="open"]::after,
+[data-history-action="select"]::after { content: ""; position: absolute; inset: 0; border-radius: 18px; }
+.history-card .history-item-actions [data-history-action]:not([data-history-action="open"]):not([data-history-action="select"]) { position: relative; z-index: 1; }
 .app-footer { border-top: 1px solid var(--line); padding-top: 14px; text-align: center; font-size: 0.78rem; }
+
+/* Bottom sheets */
+dialog.sheet { position: fixed; inset: auto 0 0 0; width: min(100%, 560px); max-width: none; max-height: 100dvh; margin: 0 auto; padding: 0; border: 0; background: transparent; color: var(--text); }
+dialog.sheet::backdrop { background: rgba(10, 8, 6, 0.52); backdrop-filter: blur(3px); }
+.sheet-body { display: flex; flex-direction: column; gap: 12px; max-height: min(86vh, 680px); overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--surface); border: 1px solid var(--line); border-bottom: 0; border-radius: 24px 24px 0 0; box-shadow: var(--shadow); }
+.sheet-body h2 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+.sheet-subtitle { margin: 0; color: var(--muted); font-size: 0.78rem; font-weight: 650; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.sheet-subheading { margin: 6px 0 0; color: var(--muted); font-size: 0.76rem; font-weight: 750; }
+.sheet-actions { display: flex; flex-direction: column; gap: 6px; }
+.sheet-action { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--bg); color: var(--text); font: inherit; font-size: 0.86rem; font-weight: 700; text-align: start; cursor: pointer; }
+.sheet-action:hover:not(:disabled) { background: var(--surface-2); }
+.sheet-action:disabled { opacity: 0.42; cursor: not-allowed; }
+.sheet-action svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sheet-action-icon { display: inline-flex; flex: none; }
+.sheet-action-label { flex: 1 1 auto; min-width: 0; }
+.sheet-action-value { flex: none; color: var(--muted); font-size: 0.76rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sheet-action-danger { background: var(--danger-soft); color: var(--danger-ink); }
+.sheet-action-danger:hover:not(:disabled) { background: var(--danger-soft); filter: brightness(0.97); }
+.sheet-close { width: 100%; min-height: 46px; margin-top: 2px; border: 1px solid var(--line); border-radius: 14px; background: transparent; color: var(--text); font: inherit; font-size: 0.86rem; font-weight: 750; cursor: pointer; }
+.sheet-close:hover { background: var(--surface-2); }
+.sheet .models-card { padding: 0; border: 0; background: transparent; box-shadow: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .record-hero .record-orbit { animation: none; }

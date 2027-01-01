@@ -96,6 +96,8 @@ import {
   toggleHistoryPinned,
 } from "./history-actions.js";
 import {
+  closeHistoryEntrySheet,
+  openHistoryEntrySheet,
   renderHistory,
   toggleHistorySelectAll,
   toggleHistorySelectMode,
@@ -105,6 +107,7 @@ import {
 import { backupHistory, restoreHistoryFile } from "./history-store.js";
 import { ensureModel, refreshIdleStatus } from "./engine.js";
 import { confirmModelDelete, modelsRuntime, openModelDeleteDialog } from "./models.js";
+import { closeSheet, initSheet, openSheet } from "./sheets.js";
 
 function switchMode(mode) {
   if (isBusy() || (mode !== "speak" && mode !== "upload")) return;
@@ -114,6 +117,34 @@ function switchMode(mode) {
 }
 
 export function wireEvents() {
+  [dom.modelsSheet, dom.historyMenuSheet, dom.historyEntrySheet, dom.transcriptMoreSheet].forEach(
+    initSheet,
+  );
+  dom.modelsOpenBtn.addEventListener("click", () => openSheet(dom.modelsSheet, dom.modelsOpenBtn));
+  dom.historyMenuBtn.addEventListener("click", () =>
+    openSheet(dom.historyMenuSheet, dom.historyMenuBtn),
+  );
+  dom.transcriptMoreBtn.addEventListener("click", () =>
+    openSheet(dom.transcriptMoreSheet, dom.transcriptMoreBtn),
+  );
+  dom.historyMenuSheet.addEventListener("click", (event) => {
+    const btn = event.target.closest("button");
+    if (!btn || btn.disabled) return;
+    closeSheet(dom.historyMenuSheet);
+  });
+  dom.transcriptMoreSheet.addEventListener("click", (event) => {
+    const btn = event.target.closest("button");
+    if (!btn || btn.disabled) return;
+    const openedFind = btn.id === "findBtn";
+    closeSheet(dom.transcriptMoreSheet);
+    if (openedFind && state.findOpen) {
+      setTimeout(() => {
+        if (dom.findInput) dom.findInput.focus();
+      }, 0);
+    }
+  });
+  dom.historyEntrySheet.addEventListener("close", closeHistoryEntrySheet);
+
   dom.transcript.addEventListener("scroll", () => {
     const el = dom.transcript;
     state.followTranscript = el.scrollTop + el.clientHeight >= el.scrollHeight - 28;
@@ -361,27 +392,38 @@ export function wireEvents() {
   dom.autoStopSelect.addEventListener("change", () => {
     setAutoStopMinutes(Number(dom.autoStopSelect.value));
   });
-  dom.historyList.addEventListener("click", (event) => {
-    const btn = event.target.closest("[data-history-action]");
-    if (!btn) return;
-    const id = btn.dataset.historyId;
-    if (btn.dataset.historyAction === "select") toggleHistorySelection(id);
-    else if (btn.dataset.historyAction === "audio") toggleHistoryAudio(id);
-    else if (btn.dataset.historyAction === "audio-download") downloadHistoryEntryAudio(id);
-    else if (btn.dataset.historyAction === "audio-share") shareHistoryEntryAudio(id);
-    else if (btn.dataset.historyAction === "audio-delete") deleteHistoryEntryAudio(id);
-    else if (btn.dataset.historyAction === "open") {
+  const handleHistoryAction = (action, id, opener = null) => {
+    if (action === "select") toggleHistorySelection(id);
+    else if (action === "audio") toggleHistoryAudio(id);
+    else if (action === "more") openHistoryEntrySheet(id, opener);
+    else if (action === "audio-download") downloadHistoryEntryAudio(id);
+    else if (action === "audio-share") shareHistoryEntryAudio(id);
+    else if (action === "audio-delete") deleteHistoryEntryAudio(id);
+    else if (action === "open") {
       if (state.historySelectMode) toggleHistorySelection(id);
       else openHistoryEntry(id);
-    } else if (btn.dataset.historyAction === "speak") toggleHistoryEntrySpeech(id);
-    else if (btn.dataset.historyAction === "speak-stop") stopHistoryEntrySpeech(id);
-    else if (btn.dataset.historyAction === "pin") toggleHistoryPinned(id);
-    else if (btn.dataset.historyAction === "title") openHistoryTitleDialog(id);
-    else if (btn.dataset.historyAction === "copy") copyHistoryEntry(id);
-    else if (btn.dataset.historyAction === "share") shareHistoryEntry(id);
-    else if (btn.dataset.historyAction === "download") downloadHistoryEntry(id);
-    else if (btn.dataset.historyAction === "print") printHistoryEntry(id);
-    else if (btn.dataset.historyAction === "delete") deleteHistoryEntry(id);
+    } else if (action === "speak") toggleHistoryEntrySpeech(id);
+    else if (action === "speak-stop") stopHistoryEntrySpeech(id);
+    else if (action === "pin") toggleHistoryPinned(id);
+    else if (action === "title") openHistoryTitleDialog(id);
+    else if (action === "copy") copyHistoryEntry(id);
+    else if (action === "share") shareHistoryEntry(id);
+    else if (action === "download") downloadHistoryEntry(id);
+    else if (action === "print") printHistoryEntry(id);
+    else if (action === "delete") deleteHistoryEntry(id);
+  };
+  dom.historyList.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-history-action]");
+    if (!btn || btn.disabled) return;
+    handleHistoryAction(btn.dataset.historyAction, btn.dataset.historyId, btn);
+  });
+  dom.historyEntryActions.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-history-action]");
+    if (!btn || btn.disabled) return;
+    const action = btn.dataset.historyAction;
+    const id = btn.dataset.historyId;
+    closeSheet(dom.historyEntrySheet);
+    handleHistoryAction(action, id, btn);
   });
   dom.historyDownloadAllBtn.addEventListener("click", downloadHistoryAll);
   dom.historyDownloadDocBtn.addEventListener("click", downloadHistoryDoc);

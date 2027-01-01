@@ -5,10 +5,13 @@ import { dom, ICONS } from "./dom.js";
 import { showToast, updateHistoryDownloadButton } from "./ui.js";
 import { historyEntrySpeechState, speechSupported } from "./read-aloud.js";
 import { historyAudioRuntime } from "./history-actions.js";
+import { closeSheet, openSheet } from "./sheets.js";
 
 export const historyViewRuntime = {
   selectedIds: new Set(),
   visibleIds: [],
+  sheetItemId: null,
+  sheetSignature: "",
 };
 
 function historyDayKey(ts) {
@@ -128,8 +131,191 @@ export function toggleHistorySelectAll() {
   renderHistory();
 }
 
+function sheetActionButton(itemId, options) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "sheet-action";
+  if (options.danger) btn.classList.add("sheet-action-danger");
+  btn.dataset.historyAction = options.action;
+  btn.dataset.historyId = itemId;
+  if (options.ariaLabel) {
+    btn.setAttribute("aria-label", options.ariaLabel);
+    btn.title = options.ariaLabel;
+  }
+  const icon = document.createElement("span");
+  icon.className = "sheet-action-icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.innerHTML = options.icon;
+  const label = document.createElement("span");
+  label.className = "sheet-action-label";
+  label.textContent = options.label;
+  btn.append(icon, label);
+  return btn;
+}
+
+function buildHistoryEntrySheetActions(item) {
+  const fragment = document.createDocumentFragment();
+  const add = (options) => fragment.appendChild(sheetActionButton(item.id, options));
+  if (speechSupported()) {
+    const entrySpeech = historyEntrySpeechState(item.id);
+    if (entrySpeech === "speaking") {
+      add({
+        action: "speak",
+        label: t("historySpeakPause"),
+        ariaLabel: t("historySpeakPauseAria"),
+        icon: ICONS.pause,
+      });
+    } else if (entrySpeech === "paused") {
+      add({
+        action: "speak",
+        label: t("historySpeakResume"),
+        ariaLabel: t("historySpeakResumeAria"),
+        icon: ICONS.play,
+      });
+    } else {
+      add({
+        action: "speak",
+        label: t("historySpeak"),
+        ariaLabel: t("historySpeakAria"),
+        icon: ICONS.speaker,
+      });
+    }
+    if (entrySpeech !== "idle") {
+      add({
+        action: "speak-stop",
+        label: t("historySpeakStop"),
+        ariaLabel: t("historySpeakStopAria"),
+        icon: ICONS.stop,
+      });
+    }
+  }
+  add({
+    action: "copy",
+    label: t("copy"),
+    ariaLabel: t("historyCopyAria"),
+    icon: ICONS.historyCopy,
+  });
+  add({
+    action: "share",
+    label: t("share"),
+    ariaLabel: t("historyShareAria"),
+    icon: ICONS.historyShare,
+  });
+  add({
+    action: "download",
+    label: t("historyEntryDownload"),
+    ariaLabel: t("historyEntryDownloadAria"),
+    icon: ICONS.historyTextDownload,
+  });
+  if (typeof window.print === "function") {
+    add({
+      action: "print",
+      label: t("historyEntryPrint"),
+      ariaLabel: t("historyEntryPrintAria"),
+      icon: ICONS.printer,
+    });
+  }
+  add({
+    action: "title",
+    label: t(item.title ? "historyTitleEdit" : "historyTitleSet"),
+    ariaLabel: t(item.title ? "historyTitleEditAria" : "historyTitleAria"),
+    icon: ICONS.tag,
+  });
+  add({
+    action: "pin",
+    label: t(item.pinned === true ? "historyUnpin" : "historyPin"),
+    ariaLabel: t(item.pinned === true ? "historyUnpinAria" : "historyPinAria"),
+    icon: ICONS.pushpin,
+  });
+  if (item.hasAudio === true) {
+    add({
+      action: "audio-download",
+      label: t("historyAudioDownload"),
+      ariaLabel: t("historyAudioDownloadAria"),
+      icon: ICONS.historyDownload,
+    });
+    add({
+      action: "audio-share",
+      label: t("historyAudioShare"),
+      ariaLabel: t("historyAudioShareAria"),
+      icon: ICONS.historyAudioShare,
+    });
+    add({
+      action: "audio-delete",
+      label: t("historyAudioDelete"),
+      ariaLabel: t("historyAudioDeleteAria"),
+      icon: ICONS.audioRemove,
+      danger: true,
+    });
+  }
+  add({
+    action: "delete",
+    label: t("historyDelete"),
+    ariaLabel: t("historyDeleteAria"),
+    icon: ICONS.historyDelete,
+    danger: true,
+  });
+  return fragment;
+}
+
+function fillHistoryEntrySheet(item) {
+  if (!dom.historyEntryActions) return;
+  dom.historyEntryActions.innerHTML = "";
+  dom.historyEntryActions.appendChild(buildHistoryEntrySheetActions(item));
+  if (dom.historyEntrySheetSubtitle) {
+    const lang = speechMeta(item.lang);
+    const meta = `${formatHistoryTime(item.ts)} · ${lang.label}`;
+    const text = item.title ? `${item.title}\n${meta}` : meta;
+    dom.historyEntrySheetSubtitle.hidden = false;
+    dom.historyEntrySheetSubtitle.textContent = text;
+  }
+}
+
+function historyEntrySheetSignature(item) {
+  return [
+    state.uiLang,
+    item.id,
+    item.title || "",
+    item.pinned === true ? "1" : "0",
+    item.hasAudio === true ? "1" : "0",
+    historyEntrySpeechState(item.id),
+  ].join("|");
+}
+
+function syncHistoryEntrySheet() {
+  if (!dom.historyEntrySheet || !dom.historyEntrySheet.open) return;
+  const id = historyViewRuntime.sheetItemId;
+  const item = id ? state.historyItems.find((entry) => entry.id === id) : null;
+  if (!item) {
+    historyViewRuntime.sheetItemId = null;
+    historyViewRuntime.sheetSignature = "";
+    closeSheet(dom.historyEntrySheet);
+    return;
+  }
+  const signature = historyEntrySheetSignature(item);
+  if (signature === historyViewRuntime.sheetSignature) return;
+  historyViewRuntime.sheetSignature = signature;
+  fillHistoryEntrySheet(item);
+}
+
+export function openHistoryEntrySheet(id, opener = null) {
+  const item = state.historyItems.find((entry) => entry.id === id);
+  if (!item) return;
+  historyViewRuntime.sheetItemId = id;
+  historyViewRuntime.sheetSignature = "";
+  fillHistoryEntrySheet(item);
+  historyViewRuntime.sheetSignature = historyEntrySheetSignature(item);
+  openSheet(dom.historyEntrySheet, opener);
+}
+
+export function closeHistoryEntrySheet() {
+  historyViewRuntime.sheetItemId = null;
+  historyViewRuntime.sheetSignature = "";
+}
+
 export function renderHistory() {
   if (!dom.historyList || !dom.historyToggle) return;
+  syncHistoryEntrySheet();
   const available = state.historyAvailable;
   const items = state.historyItems;
   for (const id of [...historyViewRuntime.selectedIds]) {
@@ -171,6 +357,7 @@ export function renderHistory() {
   renderHistorySelectionUi([]);
   dom.historyToggle.checked = available && state.historyEnabled;
   dom.historyToggle.disabled = !available;
+  if (dom.historyMenuBtn) dom.historyMenuBtn.hidden = !available;
   dom.historyClearAllBtn.hidden = !available || items.length === 0;
   updateHistoryDownloadButton();
   dom.historyNote.hidden = true;
@@ -300,20 +487,6 @@ export function renderHistory() {
     }
     const meta = document.createElement("div");
     meta.className = "history-meta";
-    if (state.historySelectMode) {
-      const selectToggle = document.createElement("button");
-      selectToggle.type = "button";
-      selectToggle.className = "history-select-toggle";
-      selectToggle.dataset.historyAction = "select";
-      selectToggle.dataset.historyId = item.id;
-      selectToggle.setAttribute("role", "checkbox");
-      const checked = historyViewRuntime.selectedIds.has(item.id);
-      selectToggle.setAttribute("aria-checked", String(checked));
-      selectToggle.setAttribute("aria-label", t("historySelectEntryAria"));
-      selectToggle.title = t("historySelectEntryAria");
-      if (checked) selectToggle.innerHTML = ICONS.check;
-      meta.appendChild(selectToggle);
-    }
     if (item.pinned === true) {
       const pinMark = document.createElement("span");
       pinMark.className = "history-pin-mark";
@@ -357,228 +530,81 @@ export function renderHistory() {
     actions.setAttribute("role", "group");
     actions.setAttribute("aria-label", t("historyActionsAria"));
 
-    if (item.hasAudio === true) {
-      const playing =
-        historyAudioRuntime.id === item.id &&
-        historyAudioRuntime.el &&
-        !historyAudioRuntime.el.paused &&
-        !historyAudioRuntime.el.ended;
-      const audioBtn = document.createElement("button");
-      audioBtn.type = "button";
-      audioBtn.className = "chip-btn";
-      audioBtn.dataset.historyAction = "audio";
-      audioBtn.dataset.historyId = item.id;
-      audioBtn.setAttribute("aria-label", t(playing ? "historyAudioPauseAria" : "historyAudioPlayAria"));
-      const audioIcon = document.createElement("span");
-      audioIcon.setAttribute("aria-hidden", "true");
-      audioIcon.innerHTML = playing ? ICONS.pause : ICONS.play;
-      const audioText = document.createElement("span");
-      audioText.textContent = t(playing ? "historyAudioPause" : "historyAudioPlay");
-      audioBtn.append(audioIcon, audioText);
-      actions.appendChild(audioBtn);
-
-      const audioDownloadBtn = document.createElement("button");
-      audioDownloadBtn.type = "button";
-      audioDownloadBtn.className = "chip-btn";
-      audioDownloadBtn.dataset.historyAction = "audio-download";
-      audioDownloadBtn.dataset.historyId = item.id;
-      audioDownloadBtn.setAttribute("aria-label", t("historyAudioDownloadAria"));
-      const audioDownloadIcon = document.createElement("span");
-      audioDownloadIcon.setAttribute("aria-hidden", "true");
-      audioDownloadIcon.innerHTML = ICONS.historyDownload;
-      const audioDownloadText = document.createElement("span");
-      audioDownloadText.textContent = t("recordingDownload");
-      audioDownloadBtn.append(audioDownloadIcon, audioDownloadText);
-      actions.appendChild(audioDownloadBtn);
-
-      const audioShareBtn = document.createElement("button");
-      audioShareBtn.type = "button";
-      audioShareBtn.className = "chip-btn";
-      audioShareBtn.dataset.historyAction = "audio-share";
-      audioShareBtn.dataset.historyId = item.id;
-      audioShareBtn.setAttribute("aria-label", t("historyAudioShareAria"));
-      const audioShareIcon = document.createElement("span");
-      audioShareIcon.setAttribute("aria-hidden", "true");
-      audioShareIcon.innerHTML = ICONS.historyAudioShare;
-      const audioShareText = document.createElement("span");
-      audioShareText.textContent = t("share");
-      audioShareBtn.append(audioShareIcon, audioShareText);
-      actions.appendChild(audioShareBtn);
-
-      const audioDeleteBtn = document.createElement("button");
-      audioDeleteBtn.type = "button";
-      audioDeleteBtn.className = "chip-btn chip-danger";
-      audioDeleteBtn.dataset.historyAction = "audio-delete";
-      audioDeleteBtn.dataset.historyId = item.id;
-      audioDeleteBtn.setAttribute("aria-label", t("historyAudioDeleteAria"));
-      const audioDeleteIcon = document.createElement("span");
-      audioDeleteIcon.setAttribute("aria-hidden", "true");
-      audioDeleteIcon.innerHTML = ICONS.audioRemove;
-      const audioDeleteText = document.createElement("span");
-      audioDeleteText.textContent = t("historyAudioDelete");
-      audioDeleteBtn.append(audioDeleteIcon, audioDeleteText);
-      actions.appendChild(audioDeleteBtn);
-    }
-
-    if (speechSupported()) {
-      const entrySpeech = historyEntrySpeechState(item.id);
-      const speechKeys =
-        entrySpeech === "speaking"
-          ? { label: "historySpeakPause", aria: "historySpeakPauseAria" }
-          : entrySpeech === "paused"
-            ? { label: "historySpeakResume", aria: "historySpeakResumeAria" }
-            : { label: "historySpeak", aria: "historySpeakAria" };
-      const historySpeakBtn = document.createElement("button");
-      historySpeakBtn.type = "button";
-      historySpeakBtn.className = "chip-btn";
-      historySpeakBtn.dataset.historyAction = "speak";
-      historySpeakBtn.dataset.historyId = item.id;
-      historySpeakBtn.setAttribute("aria-label", t(speechKeys.aria));
-      const historySpeakIcon = document.createElement("span");
-      historySpeakIcon.setAttribute("aria-hidden", "true");
-      historySpeakIcon.innerHTML =
-        entrySpeech === "speaking" ? ICONS.pause : entrySpeech === "paused" ? ICONS.play : ICONS.speaker;
-      const historySpeakText = document.createElement("span");
-      historySpeakText.textContent = t(speechKeys.label);
-      historySpeakBtn.append(historySpeakIcon, historySpeakText);
-      actions.appendChild(historySpeakBtn);
-
-      if (entrySpeech !== "idle") {
-        const historySpeakStopBtn = document.createElement("button");
-        historySpeakStopBtn.type = "button";
-        historySpeakStopBtn.className = "chip-btn";
-        historySpeakStopBtn.dataset.historyAction = "speak-stop";
-        historySpeakStopBtn.dataset.historyId = item.id;
-        historySpeakStopBtn.setAttribute("aria-label", t("historySpeakStopAria"));
-        const historySpeakStopIcon = document.createElement("span");
-        historySpeakStopIcon.setAttribute("aria-hidden", "true");
-        historySpeakStopIcon.innerHTML = ICONS.stop;
-        const historySpeakStopText = document.createElement("span");
-        historySpeakStopText.textContent = t("historySpeakStop");
-        historySpeakStopBtn.append(historySpeakStopIcon, historySpeakStopText);
-        actions.appendChild(historySpeakStopBtn);
+    if (state.historySelectMode) {
+      const selectToggle = document.createElement("button");
+      selectToggle.type = "button";
+      selectToggle.className = "history-select-toggle history-entry-primary";
+      selectToggle.dataset.historyAction = "select";
+      selectToggle.dataset.historyId = item.id;
+      selectToggle.setAttribute("role", "checkbox");
+      const checked = historyViewRuntime.selectedIds.has(item.id);
+      selectToggle.setAttribute("aria-checked", String(checked));
+      selectToggle.setAttribute("aria-label", t("historySelectEntryAria"));
+      selectToggle.title = t("historySelectEntryAria");
+      const toggleText = document.createElement("span");
+      toggleText.textContent = t("historySelect");
+      if (checked) {
+        const toggleIcon = document.createElement("span");
+        toggleIcon.setAttribute("aria-hidden", "true");
+        toggleIcon.innerHTML = ICONS.check;
+        selectToggle.append(toggleIcon, toggleText);
+      } else {
+        selectToggle.appendChild(toggleText);
       }
+      actions.appendChild(selectToggle);
+    } else {
+      const openBtn = document.createElement("button");
+      openBtn.type = "button";
+      openBtn.className = "chip-btn history-entry-primary";
+      openBtn.dataset.historyAction = "open";
+      openBtn.dataset.historyId = item.id;
+      openBtn.setAttribute("aria-label", t("historyOpenAria"));
+      const openIcon = document.createElement("span");
+      openIcon.setAttribute("aria-hidden", "true");
+      openIcon.innerHTML = ICONS.historyOpen;
+      const openText = document.createElement("span");
+      openText.textContent = t("historyLoad");
+      openBtn.append(openIcon, openText);
+      actions.appendChild(openBtn);
+
+      if (item.hasAudio === true) {
+        const playing =
+          historyAudioRuntime.id === item.id &&
+          historyAudioRuntime.el &&
+          !historyAudioRuntime.el.paused &&
+          !historyAudioRuntime.el.ended;
+        const audioBtn = document.createElement("button");
+        audioBtn.type = "button";
+        audioBtn.className = "chip-btn";
+        audioBtn.dataset.historyAction = "audio";
+        audioBtn.dataset.historyId = item.id;
+        audioBtn.setAttribute("aria-label", t(playing ? "historyAudioPauseAria" : "historyAudioPlayAria"));
+        const audioIcon = document.createElement("span");
+        audioIcon.setAttribute("aria-hidden", "true");
+        audioIcon.innerHTML = playing ? ICONS.pause : ICONS.play;
+        const audioText = document.createElement("span");
+        audioText.textContent = t(playing ? "historyAudioPause" : "historyAudioPlay");
+        audioBtn.append(audioIcon, audioText);
+        actions.appendChild(audioBtn);
+      }
+
+      const moreBtn = document.createElement("button");
+      moreBtn.type = "button";
+      moreBtn.className = "chip-btn";
+      moreBtn.dataset.historyAction = "more";
+      moreBtn.dataset.historyId = item.id;
+      moreBtn.setAttribute("aria-label", t("historyMoreAria"));
+      moreBtn.title = t("historyMoreAria");
+      moreBtn.setAttribute("aria-haspopup", "dialog");
+      const moreIcon = document.createElement("span");
+      moreIcon.setAttribute("aria-hidden", "true");
+      moreIcon.innerHTML = ICONS.more;
+      const moreText = document.createElement("span");
+      moreText.textContent = t("more");
+      moreBtn.append(moreIcon, moreText);
+      actions.appendChild(moreBtn);
     }
 
-    const pinBtn = document.createElement("button");
-    pinBtn.type = "button";
-    pinBtn.className = "chip-btn history-pin-btn";
-    pinBtn.dataset.historyAction = "pin";
-    pinBtn.dataset.historyId = item.id;
-    const pinLabel = t(item.pinned === true ? "historyUnpinAria" : "historyPinAria");
-    pinBtn.setAttribute("aria-label", pinLabel);
-    pinBtn.title = pinLabel;
-    pinBtn.setAttribute("aria-pressed", String(item.pinned === true));
-    const pinIcon = document.createElement("span");
-    pinIcon.setAttribute("aria-hidden", "true");
-    pinIcon.innerHTML = ICONS.pushpin;
-    const pinText = document.createElement("span");
-    pinText.textContent = t(item.pinned === true ? "historyUnpin" : "historyPin");
-    pinBtn.append(pinIcon, pinText);
-    actions.appendChild(pinBtn);
-
-    const titleBtn = document.createElement("button");
-    titleBtn.type = "button";
-    titleBtn.className = "chip-btn";
-    titleBtn.dataset.historyAction = "title";
-    titleBtn.dataset.historyId = item.id;
-    const titleLabel = t(item.title ? "historyTitleEditAria" : "historyTitleAria");
-    titleBtn.setAttribute("aria-label", titleLabel);
-    titleBtn.title = titleLabel;
-    const titleBtnIcon = document.createElement("span");
-    titleBtnIcon.setAttribute("aria-hidden", "true");
-    titleBtnIcon.innerHTML = ICONS.tag;
-    const titleBtnText = document.createElement("span");
-    titleBtnText.textContent = t(item.title ? "historyTitleEdit" : "historyTitleSet");
-    titleBtn.append(titleBtnIcon, titleBtnText);
-    actions.appendChild(titleBtn);
-
-    const openBtn = document.createElement("button");
-    openBtn.type = "button";
-    openBtn.className = "chip-btn";
-    openBtn.dataset.historyAction = "open";
-    openBtn.dataset.historyId = item.id;
-    openBtn.setAttribute(
-      "aria-label",
-      t(state.historySelectMode ? "historySelectEntryAria" : "historyOpenAria"),
-    );
-    const openIcon = document.createElement("span");
-    openIcon.setAttribute("aria-hidden", "true");
-    openIcon.innerHTML = ICONS.historyOpen;
-    const openText = document.createElement("span");
-    openText.textContent = t("historyLoad");
-    openBtn.append(openIcon, openText);
-
-    const deleteBtn = document.createElement("button");
-    deleteBtn.type = "button";
-    deleteBtn.className = "chip-btn chip-danger";
-    deleteBtn.dataset.historyAction = "delete";
-    deleteBtn.dataset.historyId = item.id;
-    deleteBtn.setAttribute("aria-label", t("historyDeleteAria"));
-    const deleteIcon = document.createElement("span");
-    deleteIcon.setAttribute("aria-hidden", "true");
-    deleteIcon.innerHTML = ICONS.historyDelete;
-    const deleteText = document.createElement("span");
-    deleteText.textContent = t("historyDelete");
-    deleteBtn.append(deleteIcon, deleteText);
-
-    const copyBtn = document.createElement("button");
-    copyBtn.type = "button";
-    copyBtn.className = "chip-btn";
-    copyBtn.dataset.historyAction = "copy";
-    copyBtn.dataset.historyId = item.id;
-    copyBtn.setAttribute("aria-label", t("historyCopyAria"));
-    const copyIcon = document.createElement("span");
-    copyIcon.setAttribute("aria-hidden", "true");
-    copyIcon.innerHTML = ICONS.historyCopy;
-    const copyText = document.createElement("span");
-    copyText.textContent = t("copy");
-    copyBtn.append(copyIcon, copyText);
-
-    const shareBtn = document.createElement("button");
-    shareBtn.type = "button";
-    shareBtn.className = "chip-btn";
-    shareBtn.dataset.historyAction = "share";
-    shareBtn.dataset.historyId = item.id;
-    shareBtn.setAttribute("aria-label", t("historyShareAria"));
-    const shareIcon = document.createElement("span");
-    shareIcon.setAttribute("aria-hidden", "true");
-    shareIcon.innerHTML = ICONS.historyShare;
-    const shareText = document.createElement("span");
-    shareText.textContent = t("share");
-    shareBtn.append(shareIcon, shareText);
-
-    const entryDownloadBtn = document.createElement("button");
-    entryDownloadBtn.type = "button";
-    entryDownloadBtn.className = "chip-btn";
-    entryDownloadBtn.dataset.historyAction = "download";
-    entryDownloadBtn.dataset.historyId = item.id;
-    entryDownloadBtn.setAttribute("aria-label", t("historyEntryDownloadAria"));
-    entryDownloadBtn.title = t("historyEntryDownloadAria");
-    const entryDownloadIcon = document.createElement("span");
-    entryDownloadIcon.setAttribute("aria-hidden", "true");
-    entryDownloadIcon.innerHTML = ICONS.historyTextDownload;
-    const entryDownloadText = document.createElement("span");
-    entryDownloadText.textContent = t("historyEntryDownload");
-    entryDownloadBtn.append(entryDownloadIcon, entryDownloadText);
-
-    actions.append(openBtn, copyBtn, shareBtn, entryDownloadBtn, deleteBtn);
-    if (typeof window.print === "function") {
-      const entryPrintBtn = document.createElement("button");
-      entryPrintBtn.type = "button";
-      entryPrintBtn.className = "chip-btn";
-      entryPrintBtn.dataset.historyAction = "print";
-      entryPrintBtn.dataset.historyId = item.id;
-      entryPrintBtn.setAttribute("aria-label", t("historyEntryPrintAria"));
-      entryPrintBtn.title = t("historyEntryPrintAria");
-      const entryPrintIcon = document.createElement("span");
-      entryPrintIcon.setAttribute("aria-hidden", "true");
-      entryPrintIcon.innerHTML = ICONS.printer;
-      const entryPrintText = document.createElement("span");
-      entryPrintText.textContent = t("historyEntryPrint");
-      entryPrintBtn.append(entryPrintIcon, entryPrintText);
-      actions.appendChild(entryPrintBtn);
-    }
     li.append(head, text, actions);
     fragment.appendChild(li);
   }

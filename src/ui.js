@@ -109,6 +109,11 @@ export function renderActions() {
     dom.findBtn.setAttribute("aria-pressed", String(state.findOpen));
   }
   dom.clearBtn.setAttribute("aria-label", t("clearAria"));
+  if (dom.transcriptMoreBtn) {
+    const moreAria = t("transcriptMoreAria");
+    dom.transcriptMoreBtn.setAttribute("aria-label", moreAria);
+    dom.transcriptMoreBtn.title = moreAria;
+  }
   renderSpeechControls(blocked, hasText);
   updateHistoryDownloadButton();
   renderEditButton();

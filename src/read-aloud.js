@@ -99,14 +99,14 @@ export function renderSpeechControls(blocked, hasText) {
           ? ICONS.play
           : ICONS.speaker;
   }
-  if (dom.readAloudLabel) dom.readAloudLabel.textContent = t(keys.aria);
+  if (dom.readAloudLabel) dom.readAloudLabel.textContent = t(keys.label);
   if (dom.readAloudStopBtn) {
     const active = supported && transcriptSpeech !== "idle";
     dom.readAloudStopBtn.hidden = !active;
     dom.readAloudStopBtn.disabled = !active;
     dom.readAloudStopBtn.setAttribute("aria-label", t("readAloudStopAria"));
     dom.readAloudStopBtn.title = t("readAloudStopAria");
-    if (dom.readAloudStopLabel) dom.readAloudStopLabel.textContent = t("readAloudStopAria");
+    if (dom.readAloudStopLabel) dom.readAloudStopLabel.textContent = t("readAloudStop");
   }
   if (dom.readAloudSpeedBtn) {
     dom.readAloudSpeedBtn.hidden = !supported;

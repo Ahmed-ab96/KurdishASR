@@ -1,4 +1,4 @@
-import { SPEECH_MODELS } from "../languages.js";
+import { SPEECH_LANGUAGES, SPEECH_MODELS } from "../languages.js";
 import { speechMeta, state } from "./state.js";
 import { clamp, t } from "./utils.js";
 import { dom } from "./dom.js";
@@ -66,9 +66,26 @@ function modelLanguageNames(model) {
 
 export function renderModelsCard() {
   if (!dom.modelsCard) return;
-  const visible = state.modelsScanned;
-  dom.modelsCard.hidden = !visible;
-  if (!visible) return;
+  const downloadedLanguages = SPEECH_LANGUAGES.filter(
+    (language) => state.modelCache[language.model] === true,
+  ).length;
+  if (dom.modelsOpenLabel) {
+    dom.modelsOpenLabel.textContent = t("modelsOpen", { count: downloadedLanguages });
+  }
+  if (dom.modelsOpenBtn) {
+    const openLabel = t("modelsOpenAria");
+    dom.modelsOpenBtn.setAttribute("aria-label", openLabel);
+    dom.modelsOpenBtn.title = openLabel;
+  }
+  dom.modelsCard.hidden = false;
+  if (!state.modelsScanned) {
+    dom.modelsTotal.textContent = "";
+    dom.modelsFlag.hidden = true;
+    dom.modelsList.hidden = true;
+    dom.modelsList.innerHTML = "";
+    dom.modelsEmpty.hidden = true;
+    return;
+  }
 
   const downloaded = Object.values(SPEECH_MODELS).filter(
     (model) => state.modelCache[model.id] === true,

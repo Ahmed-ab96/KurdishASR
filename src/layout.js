@@ -1,7 +1,6 @@
 // Loads the HTML partials that make up the page before the app boots.
 const TOP_PARTIALS = ["welcome.html", "header.html"];
 const MAIN_PARTIALS = [
-  "models.html",
   "recorder.html",
   "controls.html",
   "transcript.html",

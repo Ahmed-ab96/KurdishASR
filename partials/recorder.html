@@ -1,53 +1,74 @@
-    <section class="panel speak-panel" id="speakPanel" aria-label="Nivîsandina zindî" data-i18n-aria-label="speakPanelAria">
-      <div class="timer" id="timer" aria-hidden="true">00:00</div>
-      <div class="record-hero">
-        <div class="record-orbit" aria-hidden="true"></div>
-        <div class="waveform" id="waveform" aria-hidden="true"></div>
-        <button type="button" class="record-btn" id="recordBtn" disabled>
-          <span class="record-icon" id="recordIcon" aria-hidden="true"></span>
-          <span class="record-label" id="recordLabel">Dest pê bike</span>
-        </button>
-        <button type="button" class="record-pause-btn" id="pauseBtn" hidden>
-          <span class="record-pause-icon" id="pauseBtnIcon" aria-hidden="true"></span>
-          <span class="sr-only" id="pauseBtnLabel"></span>
-        </button>
+    <section class="model-card" id="modelCard" hidden>
+      <span class="model-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false"><path d="M12 3v11"/><path d="m8 10 4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      </span>
+      <div class="model-body">
+        <div class="model-head">
+          <strong id="modelTitle">Motora axaftinê</strong>
+          <span class="model-badge" id="modelBadge" hidden></span>
+        </div>
+        <p id="modelDesc"></p>
+        <div class="model-progress" id="modelProgressWrap" hidden>
+          <progress id="modelProgress" max="1" value="0"></progress>
+          <span id="modelProgressText"></span>
+        </div>
+        <p class="model-note" id="modelNote" hidden></p>
       </div>
-      <p class="hint" id="speakHint" data-i18n="speakHint">Bikeve û bi zelalî biaxivîne. Nivîs dê li vir xuya bibe.</p>
+      <button type="button" class="btn btn-small" id="modelActionBtn" hidden></button>
     </section>
 
-    <div class="playback" id="playback" hidden>
-      <button type="button" class="playback-btn" id="playbackBtn" aria-label="Play the last recording">
-        <span class="playback-icon" id="playbackIcon" aria-hidden="true"></span>
-      </button>
-      <progress class="playback-progress" id="playbackProgress" max="1" value="0" aria-label="Recording playback progress"></progress>
-      <button type="button" class="playback-download" id="playbackDownloadBtn" aria-label="Download the last recording as a WAV file">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M5 20h14"/></svg>
-        <span data-i18n="recordingDownload">Download .wav</span>
-      </button>
-    </div>
-    <audio id="playbackAudio" preload="metadata" hidden></audio>
-
-    <section class="panel upload-panel" id="uploadPanel" aria-label="Barkirina faylê" data-i18n-aria-label="uploadPanelAria" hidden>
-      <div class="dropzone" id="dropzone">
-        <span class="drop-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" focusable="false"><path d="M12 16V4"/><path d="m8 8 4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-        </span>
-        <h2 class="drop-title" data-i18n="uploadTitle">Fayla deng an vîdyoyê hilbijêre</h2>
-        <p class="drop-desc" id="uploadDesc" data-i18n="uploadDesc">Bikişîne vir an jî ji cîhazê hilbijêre. Li ser cîhazê tê vekirin û nivîsandin.</p>
-        <button type="button" class="btn btn-primary" id="chooseFileBtn" data-i18n="uploadChoose">Fayl hilbijêre</button>
-        <p class="drop-formats" data-i18n="uploadSupported">MP3, WAV, M4A, OGG, MP4, MOV û hwd.</p>
-      </div>
-      <input type="file" id="fileInput" class="sr-only" tabindex="-1" multiple>
-      <div class="file-progress" id="fileProgress" hidden>
-        <div class="file-progress-head">
-          <div class="file-progress-name">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/></svg>
-            <span id="fileName"></span>
-          </div>
-          <button type="button" class="btn btn-ghost btn-small" id="fileCancelBtn"></button>
+    <section class="panel recorder-card" id="recorderCard">
+      <section class="panel speak-panel" id="speakPanel" aria-label="Nivîsandina zindî" data-i18n-aria-label="speakPanelAria">
+        <div class="timer" id="timer" aria-hidden="true">00:00</div>
+        <div class="record-hero">
+          <div class="record-orbit" aria-hidden="true"></div>
+          <div class="waveform" id="waveform" aria-hidden="true"></div>
+          <button type="button" class="record-btn" id="recordBtn" disabled>
+            <span class="record-icon" id="recordIcon" aria-hidden="true"></span>
+            <span class="record-label" id="recordLabel">Dest pê bike</span>
+          </button>
+          <button type="button" class="record-pause-btn" id="pauseBtn" hidden>
+            <span class="record-pause-icon" id="pauseBtnIcon" aria-hidden="true"></span>
+            <span class="sr-only" id="pauseBtnLabel"></span>
+          </button>
         </div>
-        <progress id="fileProgressBar" max="1" value="0"></progress>
-        <p class="file-progress-text" id="fileProgressText"></p>
-        <p class="file-progress-text file-queue-text" id="fileQueueText" dir="auto" hidden></p>
+        <p class="hint" id="speakHint" data-i18n="speakHint">Bikeve û bi zelalî biaxivîne. Nivîs dê li vir xuya bibe.</p>
+      </section>
+
+      <div class="playback" id="playback" hidden>
+        <button type="button" class="playback-btn" id="playbackBtn" aria-label="Play the last recording">
+          <span class="playback-icon" id="playbackIcon" aria-hidden="true"></span>
+        </button>
+        <progress class="playback-progress" id="playbackProgress" max="1" value="0" aria-label="Recording playback progress"></progress>
+        <button type="button" class="playback-download" id="playbackDownloadBtn" aria-label="Download the last recording as a WAV file">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M5 20h14"/></svg>
+          <span data-i18n="recordingDownload">Download .wav</span>
+        </button>
       </div>
+      <audio id="playbackAudio" preload="metadata" hidden></audio>
+
+      <section class="panel upload-panel" id="uploadPanel" aria-label="Barkirina faylê" data-i18n-aria-label="uploadPanelAria" hidden>
+        <div class="dropzone" id="dropzone">
+          <span class="drop-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false"><path d="M12 16V4"/><path d="m8 8 4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+          </span>
+          <h2 class="drop-title" data-i18n="uploadTitle">Fayla deng an vîdyoyê hilbijêre</h2>
+          <p class="drop-desc" id="uploadDesc" data-i18n="uploadDesc">Bikişîne vir an jî ji cîhazê hilbijêre. Li ser cîhazê tê vekirin û nivîsandin.</p>
+          <button type="button" class="btn btn-primary" id="chooseFileBtn" data-i18n="uploadChoose">Fayl hilbijêre</button>
+          <p class="drop-formats" data-i18n="uploadSupported">MP3, WAV, M4A, OGG, MP4, MOV û hwd.</p>
+        </div>
+        <input type="file" id="fileInput" class="sr-only" tabindex="-1" multiple>
+        <div class="file-progress" id="fileProgress" hidden>
+          <div class="file-progress-head">
+            <div class="file-progress-name">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/></svg>
+              <span id="fileName"></span>
+            </div>
+            <button type="button" class="btn btn-ghost btn-small" id="fileCancelBtn"></button>
+          </div>
+          <progress id="fileProgressBar" max="1" value="0"></progress>
+          <p class="file-progress-text" id="fileProgressText"></p>
+          <p class="file-progress-text file-queue-text" id="fileQueueText" dir="auto" hidden></p>
+        </div>
+      </section>
     </section>
