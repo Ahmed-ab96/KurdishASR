@@ -11,12 +11,12 @@
     (function () {
       try {
         var ui = localStorage.getItem("kstt-ui-lang");
-        if (ui !== "kurmanji" && ui !== "sorani" && ui !== "english") {
+        if (ui !== "kurmanji" && ui !== "sorani" && ui !== "english" && ui !== "arabic" && ui !== "persian") {
           var speech = localStorage.getItem("kstt-speech-lang");
           ui = speech === "kurmanji" || speech === "sorani" ? speech : "sorani";
         }
-        document.documentElement.lang = ui === "english" ? "en" : ui === "sorani" ? "ckb" : "ku";
-        document.documentElement.dir = ui === "sorani" ? "rtl" : "ltr";
+        document.documentElement.lang = ui === "english" ? "en" : ui === "sorani" ? "ckb" : ui === "arabic" ? "ar" : ui === "persian" ? "fa" : "ku";
+        document.documentElement.dir = ui === "sorani" || ui === "arabic" || ui === "persian" ? "rtl" : "ltr";
         var mode = localStorage.getItem("kstt-theme");
         if (mode !== "light" && mode !== "dark" && mode !== "system") mode = "system";
         document.documentElement.dataset.theme = mode;
@@ -49,10 +49,18 @@
       </div>
     </div>
     <div class="header-controls">
-      <div class="segmented ui-lang" id="uiLangGroup" role="group" aria-label="Zimanê rûkar hilbijêre" data-i18n-aria-label="interfaceLangAria">
-        <button type="button" data-ui-lang="kurmanji" aria-pressed="true" aria-label="Kurmancî" title="Kurmancî"><span lang="ku" dir="ltr">ku</span></button>
-        <button type="button" data-ui-lang="sorani" aria-pressed="false" aria-label="کوردیی ناوەندی" title="کوردیی ناوەندی"><span lang="ckb" dir="rtl">کو</span></button>
-        <button type="button" data-ui-lang="english" aria-pressed="false" aria-label="English" title="English"><span lang="en" dir="ltr">en</span></button>
+      <div class="ui-lang-pill">
+        <span class="ui-lang-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" focusable="false"><path d="M4 6h9"/><path d="M8.5 4v2c0 3.5-2 6.5-4.5 8"/><path d="M6 9c1 2.5 3 4.5 5.5 5.5"/><path d="m12.5 20 4-9 4 9"/><path d="M14 17h5"/></svg>
+        </span>
+        <span class="ui-lang-name" id="uiLangName"></span>
+        <select id="uiLangSelect" class="ui-lang-select" aria-label="Zimanê rûkar hilbijêre" data-i18n-aria-label="interfaceLangAria">
+          <option value="kurmanji" lang="ku" dir="ltr">Kurmancî</option>
+          <option value="sorani" lang="ckb" dir="rtl">کوردیی ناوەندی</option>
+          <option value="english" lang="en" dir="ltr">English</option>
+          <option value="arabic" lang="ar" dir="rtl">العربية</option>
+          <option value="persian" lang="fa" dir="rtl">فارسی</option>
+        </select>
       </div>
       <button type="button" class="theme-btn" id="themeBtn">
         <span class="theme-icon" id="themeIcon" aria-hidden="true"></span>
@@ -209,10 +217,16 @@
           </span>
           <h2 id="historyTitle" data-i18n="historyTitle">Dîrok</h2>
         </div>
-        <button type="button" class="chip-btn chip-danger" id="historyClearAllBtn" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>
-          <span data-i18n="historyClearAll">Hemûyan jê bibe</span>
-        </button>
+        <div class="history-head-actions">
+          <button type="button" class="chip-btn" id="historyDownloadAllBtn" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M5 20h14"/></svg>
+            <span data-i18n="historyDownloadAll">Hemûyan daxe</span>
+          </button>
+          <button type="button" class="chip-btn chip-danger" id="historyClearAllBtn" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>
+            <span data-i18n="historyClearAll">Hemûyan jê bibe</span>
+          </button>
+        </div>
       </div>
       <div class="history-body">
         <input type="search" class="history-search" id="historySearch" hidden autocomplete="off" spellcheck="false" placeholder="Di dîrokê de bigere…" aria-label="Di nivîsên tomarkirî de bigere" data-i18n-placeholder="historySearchPlaceholder" data-i18n-aria-label="historySearchAria">

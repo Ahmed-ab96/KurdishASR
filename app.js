@@ -41,7 +41,8 @@ const dom = {
   metaTheme: document.querySelector('meta[name="theme-color"]'),
   themeBtn: $("themeBtn"),
   themeIcon: $("themeIcon"),
-  uiLangGroup: $("uiLangGroup"),
+  uiLangSelect: $("uiLangSelect"),
+  uiLangName: $("uiLangName"),
   speechLangSelect: $("speechLangSelect"),
   speechLangName: $("speechLangName"),
   autoLangToggle: $("autoLangToggle"),
@@ -106,6 +107,7 @@ const dom = {
   clearConfirmBtn: $("clearConfirmBtn"),
   historyToggle: $("historyToggle"),
   historySearch: $("historySearch"),
+  historyDownloadAllBtn: $("historyDownloadAllBtn"),
   historyClearAllBtn: $("historyClearAllBtn"),
   historyNote: $("historyNote"),
   historyList: $("historyList"),
@@ -155,7 +157,13 @@ function writeStore(key, value) {
 }
 
 function validUiLang(value) {
-  return value === "kurmanji" || value === "sorani" || value === "english" ? value : null;
+  return value === "kurmanji" ||
+    value === "sorani" ||
+    value === "english" ||
+    value === "arabic" ||
+    value === "persian"
+    ? value
+    : null;
 }
 
 function validSpeechLang(value) {
@@ -701,7 +709,15 @@ function renderActions() {
   dom.downloadSrtBtn.setAttribute("aria-label", t("downloadSrtAria"));
   dom.shareBtn.setAttribute("aria-label", t("shareAria"));
   dom.clearBtn.setAttribute("aria-label", t("clearAria"));
+  updateHistoryDownloadButton();
   renderEditButton();
+}
+
+function updateHistoryDownloadButton() {
+  if (!dom.historyDownloadAllBtn) return;
+  const has = state.historyAvailable && state.historyItems.length > 0;
+  dom.historyDownloadAllBtn.hidden = !has;
+  dom.historyDownloadAllBtn.disabled = !has || isBusy();
 }
 
 function renderMode() {
@@ -858,6 +874,17 @@ function speechOptionText(language) {
   return `${language.label} · ${t("langDownload", { mb })}`;
 }
 
+function renderUiLangPicker() {
+  if (!dom.uiLangSelect) return;
+  dom.uiLangSelect.value = state.uiLang;
+  const meta = LANGUAGES[state.uiLang];
+  if (dom.uiLangName && meta) {
+    dom.uiLangName.textContent = meta.label;
+    dom.uiLangName.lang = meta.htmlLang;
+    dom.uiLangName.dir = meta.dir;
+  }
+}
+
 function renderSpeechOptions() {
   if (!dom.speechLangSelect || !speechOptionEls) return;
   for (const language of SPEECH_LANGUAGES) {
@@ -884,15 +911,12 @@ function renderControls() {
   const busy = isBusy();
   const ready = state.engine === "ready";
 
-  dom.uiLangGroup.querySelectorAll("[data-ui-lang]").forEach((btn) => {
-    btn.setAttribute("aria-pressed", String(btn.dataset.uiLang === state.uiLang));
-  });
+  renderUiLangPicker();
   renderSpeechOptions();
   const rec = state.activeRecording;
   const live = state.phase === "recording" && rec && !rec.switching;
   dom.autoLangToggle.checked = state.autoLangEnabled;
   dom.autoLangToggle.disabled = state.engine !== "ready" || (isBusy() && !live);
-  dom.uiLangGroup.setAttribute("aria-label", t("interfaceLangAria"));
 
   dom.modeToggleBtn.disabled = busy;
   dom.chooseFileBtn.disabled = !ready || busy;
@@ -2496,12 +2520,12 @@ function downloadStamp() {
   ].join("");
 }
 
-function downloadFile(text, type, extension) {
+function downloadFile(text, type, filename) {
   const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `deng-${downloadStamp()}.${extension}`;
+  link.download = filename;
   link.style.display = "none";
   document.body.appendChild(link);
   link.click();
@@ -2513,7 +2537,7 @@ function downloadTranscript() {
   const text = transcript.toText();
   if (!text) return;
   try {
-    downloadFile(text, "text/plain;charset=utf-8", "txt");
+    downloadFile(text, "text/plain;charset=utf-8", `deng-${downloadStamp()}.txt`);
   } catch {
     showToast(t("downloadFailed"), true);
   }
@@ -2597,10 +2621,27 @@ function downloadSubtitles() {
   const cues = buildSubtitleCues();
   if (!cues.length) return;
   try {
-    downloadFile(buildSrtText(cues), "application/x-subrip;charset=utf-8", "srt");
+    downloadFile(buildSrtText(cues), "application/x-subrip;charset=utf-8", `deng-${downloadStamp()}.srt`);
     showToast(t("srtSaved"));
   } catch {
     showToast(t("srtFailed"), true);
+  }
+}
+
+function downloadHistoryAll() {
+  if (!state.historyAvailable || !state.historyItems.length || isBusy()) return;
+  try {
+    const text = state.historyItems
+      .map((item) => `${formatHistoryTime(item.ts)} · ${speechMeta(item.lang).label}\n${item.text}`)
+      .join("\n\n");
+    downloadFile(
+      text,
+      "text/plain;charset=utf-8",
+      `deng-history-${downloadStamp()}.txt`,
+    );
+    showToast(t("historyDownloaded"));
+  } catch {
+    showToast(t("historyDownloadFailed"), true);
   }
 }
 
@@ -2684,6 +2725,7 @@ function renderHistory() {
   dom.historyToggle.checked = available && state.historyEnabled;
   dom.historyToggle.disabled = !available;
   dom.historyClearAllBtn.hidden = !available || items.length === 0;
+  updateHistoryDownloadButton();
   dom.historyNote.hidden = true;
   dom.historyNote.removeAttribute("data-tone");
   dom.historyNote.textContent = "";
@@ -2892,9 +2934,8 @@ function switchMode(mode) {
 function wireEvents() {
   dom.themeBtn.addEventListener("click", cycleTheme);
 
-  dom.uiLangGroup.addEventListener("click", (event) => {
-    const btn = event.target.closest("[data-ui-lang]");
-    if (btn) setUiLanguage(btn.dataset.uiLang);
+  dom.uiLangSelect.addEventListener("change", () => {
+    setUiLanguage(dom.uiLangSelect.value);
   });
 
   dom.speechLangSelect.addEventListener("change", () => {
@@ -3017,6 +3058,7 @@ function wireEvents() {
     else if (btn.dataset.historyAction === "copy") copyHistoryEntry(id);
     else if (btn.dataset.historyAction === "delete") deleteHistoryEntry(id);
   });
+  dom.historyDownloadAllBtn.addEventListener("click", downloadHistoryAll);
   dom.historyClearAllBtn.addEventListener("click", () => {
     if (!state.historyItems.length) return;
     if (dom.historyClearDialog && typeof dom.historyClearDialog.showModal === "function") {

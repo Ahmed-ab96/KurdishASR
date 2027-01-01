@@ -319,16 +319,62 @@ a:focus-visible,
   cursor: not-allowed;
 }
 
-.ui-lang {
-  gap: 2px;
+.ui-lang-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  max-width: 132px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
 }
 
-.ui-lang button {
-  min-width: 40px;
-  padding: 0 8px;
-  font-size: 0.84rem;
-  font-weight: 800;
-  letter-spacing: 0.01em;
+.ui-lang-pill:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ui-lang-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.ui-lang-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ui-lang-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.ui-lang-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
 }
 
 .theme-btn {
@@ -1535,6 +1581,13 @@ progress:not([value])::-webkit-progress-value {
   padding: 16px;
 }
 
+.history-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 .history-search {
   width: 100%;
   min-height: 44px;
@@ -1982,9 +2035,9 @@ progress:not([value])::-webkit-progress-value {
     height: 30px;
   }
 
-  .ui-lang button {
-    min-width: 36px;
-    padding: 0 6px;
+  .ui-lang-pill {
+    max-width: 112px;
+    padding: 0 10px;
   }
 
   .mode-switch {
