@@ -153,6 +153,7 @@ const ICONS = {
   check: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`,
   historyOpen: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h11"/><path d="m11 8 4 4-4 4"/><path d="M18 5v14"/></svg>`,
   historyCopy: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 16V6a2 2 0 0 1 2-2h8"/></svg>`,
+  historyShare: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>`,
   historyDelete: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>`,
   edit: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m13.5 6.5 3 3"/></svg>`,
   play: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10-6.5-10-6.5Z"/></svg>`,
@@ -2901,6 +2902,21 @@ async function copyHistoryEntry(id) {
   else showToast(t("copyFailed"), true);
 }
 
+async function shareHistoryEntry(id) {
+  const item = state.historyItems.find((entry) => entry.id === id);
+  if (!item) return;
+  if (navigator.share) {
+    try {
+      await navigator.share({ text: item.text });
+      return;
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+    }
+  }
+  if (await copyText(item.text)) showToast(t("copied"));
+  else showToast(t("copyFailed"), true);
+}
+
 function fallbackCopy(text) {
   const area = document.createElement("textarea");
   area.value = text;
@@ -3488,7 +3504,20 @@ function renderHistory() {
     copyText.textContent = t("copy");
     copyBtn.append(copyIcon, copyText);
 
-    actions.append(openBtn, copyBtn, deleteBtn);
+    const shareBtn = document.createElement("button");
+    shareBtn.type = "button";
+    shareBtn.className = "chip-btn";
+    shareBtn.dataset.historyAction = "share";
+    shareBtn.dataset.historyId = item.id;
+    shareBtn.setAttribute("aria-label", t("historyShareAria"));
+    const shareIcon = document.createElement("span");
+    shareIcon.setAttribute("aria-hidden", "true");
+    shareIcon.innerHTML = ICONS.historyShare;
+    const shareText = document.createElement("span");
+    shareText.textContent = t("share");
+    shareBtn.append(shareIcon, shareText);
+
+    actions.append(openBtn, copyBtn, shareBtn, deleteBtn);
     li.append(head, text, actions);
     fragment.appendChild(li);
   }
@@ -3758,6 +3787,7 @@ function wireEvents() {
     if (btn.dataset.historyAction === "audio") toggleHistoryAudio(id);
     else if (btn.dataset.historyAction === "open") openHistoryEntry(id);
     else if (btn.dataset.historyAction === "copy") copyHistoryEntry(id);
+    else if (btn.dataset.historyAction === "share") shareHistoryEntry(id);
     else if (btn.dataset.historyAction === "delete") deleteHistoryEntry(id);
   });
   dom.historyDownloadAllBtn.addEventListener("click", downloadHistoryAll);
