@@ -1835,6 +1835,16 @@ function renderFileQueueText() {
   dom.fileQueueText.textContent = parts.join(" · ");
 }
 
+function estimateFileRemaining(job, ratio) {
+  if (!job || !job.startedAt) return null;
+  if (!(ratio >= 0.03) || ratio >= 1) return null;
+  const elapsed = (performance.now() - job.startedAt) / 1000;
+  if (!(elapsed >= 1)) return null;
+  const remaining = (elapsed * (1 - ratio)) / ratio;
+  if (!Number.isFinite(remaining) || remaining < 1) return null;
+  return Math.round(remaining);
+}
+
 function renderFileProgress() {
   const job = state.fileJob;
   dom.dropzone.hidden = job !== null;
@@ -1869,9 +1879,17 @@ function renderFileProgress() {
   }
 
   if (job.phase === "transcribing" || job.phase === "cancelling") {
-    const percent = Math.round(clamp(job.progress || 0, 0, 1) * 100);
-    dom.fileProgressBar.value = clamp(job.progress || 0, 0, 1);
-    dom.fileProgressText.textContent = t("transcribingProgress", { percent });
+    const ratio = clamp(job.progress || 0, 0, 1);
+    const percent = Math.round(ratio * 100);
+    dom.fileProgressBar.value = ratio;
+    const eta = job.phase === "transcribing" ? estimateFileRemaining(job, ratio) : null;
+    if (eta !== null) {
+      const time = formatClock(eta);
+      dom.fileProgressBar.setAttribute("aria-label", t("fileProgressEtaAria", { percent, time }));
+      dom.fileProgressText.textContent = `${t("transcribingProgress", { percent })} · ${t("fileTimeRemaining", { time })}`;
+    } else {
+      dom.fileProgressText.textContent = t("transcribingProgress", { percent });
+    }
   }
 }
 
