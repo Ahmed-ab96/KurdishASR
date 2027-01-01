@@ -169,6 +169,7 @@ const ICONS = {
   historyShare: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>`,
   historyDownload: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M5 20h14"/></svg>`,
   historyDelete: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>`,
+  historyAudioShare: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M17 12V5"/><path d="m14.5 7.5 2.5-2.5 2.5 2.5"/></svg>`,
   edit: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m13.5 6.5 3 3"/></svg>`,
   play: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10-6.5-10-6.5Z"/></svg>`,
   pause: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14"/><path d="M16 5v14"/></svg>`,
@@ -3790,6 +3791,41 @@ async function downloadHistoryEntryAudio(entryId) {
   }
 }
 
+async function shareHistoryEntryAudio(entryId) {
+  const item = state.historyItems.find((entry) => entry.id === entryId);
+  if (!item || item.hasAudio !== true) return;
+  const blob = await getEntryAudio(entryId);
+  if (!blob) {
+    item.hasAudio = false;
+    persistHistory();
+    renderHistory();
+    showToast(t("recordingSaveFailed"), true);
+    return;
+  }
+  let file = null;
+  try {
+    file = new File([blob], `deng-${downloadStamp()}.wav`, { type: blob.type || "audio/wav" });
+  } catch {
+    file = null;
+  }
+  const canShareFiles = Boolean(
+    navigator.share &&
+      file &&
+      typeof navigator.canShare === "function" &&
+      navigator.canShare({ files: [file] }),
+  );
+  if (!canShareFiles) {
+    showToast(t("historyAudioShareUnavailable"));
+    return;
+  }
+  try {
+    await navigator.share({ files: [file], title: file.name });
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    showToast(t("historyAudioShareUnavailable"));
+  }
+}
+
 async function toggleHistoryAudio(entryId) {
   if (!entryId) return;
   if (historyAudioEl && historyAudioId === entryId) {
@@ -4060,6 +4096,20 @@ function renderHistory() {
       audioDownloadText.textContent = t("recordingDownload");
       audioDownloadBtn.append(audioDownloadIcon, audioDownloadText);
       actions.appendChild(audioDownloadBtn);
+
+      const audioShareBtn = document.createElement("button");
+      audioShareBtn.type = "button";
+      audioShareBtn.className = "chip-btn";
+      audioShareBtn.dataset.historyAction = "audio-share";
+      audioShareBtn.dataset.historyId = item.id;
+      audioShareBtn.setAttribute("aria-label", t("historyAudioShareAria"));
+      const audioShareIcon = document.createElement("span");
+      audioShareIcon.setAttribute("aria-hidden", "true");
+      audioShareIcon.innerHTML = ICONS.historyAudioShare;
+      const audioShareText = document.createElement("span");
+      audioShareText.textContent = t("share");
+      audioShareBtn.append(audioShareIcon, audioShareText);
+      actions.appendChild(audioShareBtn);
 
       const audioDeleteBtn = document.createElement("button");
       audioDeleteBtn.type = "button";
@@ -4422,6 +4472,7 @@ function wireEvents() {
     const id = btn.dataset.historyId;
     if (btn.dataset.historyAction === "audio") toggleHistoryAudio(id);
     else if (btn.dataset.historyAction === "audio-download") downloadHistoryEntryAudio(id);
+    else if (btn.dataset.historyAction === "audio-share") shareHistoryEntryAudio(id);
     else if (btn.dataset.historyAction === "audio-delete") deleteHistoryEntryAudio(id);
     else if (btn.dataset.historyAction === "open") openHistoryEntry(id);
     else if (btn.dataset.historyAction === "copy") copyHistoryEntry(id);
