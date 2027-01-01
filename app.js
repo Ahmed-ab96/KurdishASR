@@ -17,6 +17,8 @@ const STORE_HISTORY_ENABLED = "kstt-history-enabled";
 const STORE_TEXT_SIZE = "kstt-text-size";
 const HISTORY_KEY = "kstt-history-v1";
 const MAX_HISTORY = 50;
+const AUDIO_DB = "kstt-audio-v1";
+const AUDIO_STORE = "audio";
 const THEMES = ["system", "light", "dark"];
 const TEXT_SIZES = ["small", "normal", "large"];
 const TEXT_SIZE_LABEL_KEYS = {
@@ -267,6 +269,10 @@ let recordSeq = 0;
 let playbackUrl = null;
 let playbackBlob = null;
 let playbackActiveWord = null;
+let audioDbPromise = null;
+let historyAudioEl = null;
+let historyAudioUrl = null;
+let historyAudioId = null;
 let fileSeq = 0;
 let toastTimer = null;
 let timerInterval = null;
@@ -1540,7 +1546,8 @@ function onWorkerMessage(event) {
     setupPlayback(rec ? rec.chunks : null, rec ? rec.sid : null);
     renderAll();
     renderTranscript();
-    saveCompletedTranscript(rec && rec.baselineText ? rec.baselineText : "");
+    const savedEntry = saveCompletedTranscript(rec && rec.baselineText ? rec.baselineText : "");
+    if (savedEntry) saveEntryAudio(savedEntry.id, rec ? rec.chunks : null);
     if (finishKey) setStatus(finishKey, null, "error");
     else if (transcript.hasCommitted()) setStatus("statusStopped", null, "success");
     else setStatus("noSpeech", null, "neutral");
@@ -2868,6 +2875,178 @@ function clearTranscript() {
 
 // ---------- Local history ----------
 
+function openAudioDb() {
+  if (!("indexedDB" in window)) return Promise.reject(new Error("no indexedDB"));
+  if (audioDbPromise) return audioDbPromise;
+  const open = new Promise((resolve, reject) => {
+    const request = indexedDB.open(AUDIO_DB, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(AUDIO_STORE)) db.createObjectStore(AUDIO_STORE);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("indexedDB open failed"));
+  });
+  audioDbPromise = open;
+  open.catch(() => {
+    if (audioDbPromise === open) audioDbPromise = null;
+  });
+  return open;
+}
+
+async function putEntryAudio(id, blob) {
+  const db = await openAudioDb();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(AUDIO_STORE, "readwrite");
+    tx.objectStore(AUDIO_STORE).put(blob, id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("audio store failed"));
+    tx.onabort = () => reject(tx.error || new Error("audio store aborted"));
+  });
+}
+
+async function getEntryAudio(id) {
+  try {
+    const db = await openAudioDb();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(AUDIO_STORE, "readonly");
+      const request = tx.objectStore(AUDIO_STORE).get(id);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function deleteEntryAudio(id) {
+  try {
+    const db = await openAudioDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(AUDIO_STORE, "readwrite");
+      tx.objectStore(AUDIO_STORE).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } catch {
+    // audio storage is optional
+  }
+}
+
+async function clearEntryAudio() {
+  try {
+    const db = await openAudioDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(AUDIO_STORE, "readwrite");
+      tx.objectStore(AUDIO_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } catch {
+    // audio storage is optional
+  }
+}
+
+async function pruneEntryAudio() {
+  try {
+    const db = await openAudioDb();
+    const keys = await new Promise((resolve, reject) => {
+      const tx = db.transaction(AUDIO_STORE, "readonly");
+      const request = tx.objectStore(AUDIO_STORE).getAllKeys();
+      request.onsuccess = () => resolve(request.result || []);
+      request.onerror = () => reject(request.error);
+    });
+    const keep = new Set(state.historyItems.map((item) => item.id));
+    const stale = keys.filter((key) => !keep.has(key));
+    if (!stale.length) return;
+    const tx = db.transaction(AUDIO_STORE, "readwrite");
+    const store = tx.objectStore(AUDIO_STORE);
+    for (const key of stale) store.delete(key);
+  } catch {
+    // audio storage is optional
+  }
+}
+
+function saveEntryAudio(entryId, chunks) {
+  if (!entryId || !chunks || !chunks.length) return;
+  let blob;
+  try {
+    blob = buildWavBlob(chunks);
+  } catch {
+    return;
+  }
+  putEntryAudio(entryId, blob)
+    .then(() => {
+      const item = state.historyItems.find((entry) => entry.id === entryId);
+      if (!item) {
+        deleteEntryAudio(entryId);
+        return;
+      }
+      if (item.hasAudio === true) return;
+      item.hasAudio = true;
+      persistHistory();
+      renderHistory();
+    })
+    .catch(() => {});
+}
+
+function stopHistoryAudio() {
+  const audio = historyAudioEl;
+  historyAudioEl = null;
+  historyAudioId = null;
+  if (historyAudioUrl) {
+    URL.revokeObjectURL(historyAudioUrl);
+    historyAudioUrl = null;
+  }
+  if (audio) {
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+  }
+  renderHistory();
+}
+
+async function toggleHistoryAudio(entryId) {
+  if (!entryId) return;
+  if (historyAudioEl && historyAudioId === entryId) {
+    if (!historyAudioEl.paused) {
+      historyAudioEl.pause();
+      renderHistory();
+      return;
+    }
+    const resume = historyAudioEl.play();
+    if (resume && typeof resume.catch === "function") resume.catch(() => renderHistory());
+    renderHistory();
+    return;
+  }
+  stopHistoryAudio();
+  const blob = await getEntryAudio(entryId);
+  if (!blob) {
+    const item = state.historyItems.find((entry) => entry.id === entryId);
+    if (item && item.hasAudio === true) {
+      item.hasAudio = false;
+      persistHistory();
+      renderHistory();
+    }
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  const audio = new Audio(url);
+  historyAudioEl = audio;
+  historyAudioUrl = url;
+  historyAudioId = entryId;
+  audio.addEventListener("play", renderHistory);
+  audio.addEventListener("pause", renderHistory);
+  audio.addEventListener("ended", () => stopHistoryAudio());
+  const attempt = audio.play();
+  if (attempt && typeof attempt.catch === "function") {
+    attempt.catch(() => stopHistoryAudio());
+  }
+  renderHistory();
+}
+
 function historyStorageAvailable() {
   try {
     const key = "__kstt_history_test__";
@@ -2898,6 +3077,7 @@ function loadHistoryItems() {
         id: item.id,
         ts: item.ts,
         lang: validSpeechLang(item.lang) || "kurmanji",
+        hasAudio: item.hasAudio === true,
         text: item.text.trim(),
       }))
       .slice(0, MAX_HISTORY);
@@ -2913,6 +3093,7 @@ function persistHistory() {
     try {
       localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
       state.historyItems = items;
+      pruneEntryAudio();
       return true;
     } catch {
       if (items.length > 1) items.pop();
@@ -3005,6 +3186,27 @@ function renderHistory() {
     actions.setAttribute("role", "group");
     actions.setAttribute("aria-label", t("historyActionsAria"));
 
+    if (item.hasAudio === true) {
+      const playing =
+        historyAudioId === item.id &&
+        historyAudioEl &&
+        !historyAudioEl.paused &&
+        !historyAudioEl.ended;
+      const audioBtn = document.createElement("button");
+      audioBtn.type = "button";
+      audioBtn.className = "chip-btn";
+      audioBtn.dataset.historyAction = "audio";
+      audioBtn.dataset.historyId = item.id;
+      audioBtn.setAttribute("aria-label", t(playing ? "historyAudioPauseAria" : "historyAudioPlayAria"));
+      const audioIcon = document.createElement("span");
+      audioIcon.setAttribute("aria-hidden", "true");
+      audioIcon.innerHTML = playing ? ICONS.pause : ICONS.play;
+      const audioText = document.createElement("span");
+      audioText.textContent = t(playing ? "historyAudioPause" : "historyAudioPlay");
+      audioBtn.append(audioIcon, audioText);
+      actions.appendChild(audioBtn);
+    }
+
     const openBtn = document.createElement("button");
     openBtn.type = "button";
     openBtn.className = "chip-btn";
@@ -3053,10 +3255,10 @@ function renderHistory() {
 
 function addHistoryEntry(text, lang = state.speechLang) {
   const clean = String(text || "").trim();
-  if (!clean || !state.historyEnabled || !state.historyAvailable) return false;
+  if (!clean || !state.historyEnabled || !state.historyAvailable) return null;
   const normalizedLang = validSpeechLang(lang) || state.speechLang;
   const last = state.historyItems[0];
-  if (last && last.text === clean && last.lang === normalizedLang) return false;
+  if (last && last.text === clean && last.lang === normalizedLang) return null;
   const entry = {
     id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
     ts: Date.now(),
@@ -3069,19 +3271,20 @@ function addHistoryEntry(text, lang = state.speechLang) {
   renderHistory();
   if (saved) showToast(t("historySaved"));
   else showToast(t("historySaveFailed"), true);
-  return saved;
+  return saved ? entry : null;
 }
 
 function saveCompletedTranscript(baselineText = "") {
-  if (!state.historyEnabled || !state.historyAvailable) return;
+  if (!state.historyEnabled || !state.historyAvailable) return null;
   const full = transcript.toText().trim();
-  if (!full) return;
+  if (!full) return null;
   let text = full;
   const base = String(baselineText || "").trim();
   if (base && full.startsWith(base)) {
     text = full.slice(base.length).replace(/^\s+/, "").trim();
   }
-  if (text) addHistoryEntry(text, state.speechLang);
+  if (text) return addHistoryEntry(text, state.speechLang);
+  return null;
 }
 
 function setHistoryEnabled(enabled) {
@@ -3100,6 +3303,8 @@ function deleteHistoryEntry(id) {
   const before = state.historyItems.length;
   state.historyItems = state.historyItems.filter((item) => item.id !== id);
   if (state.historyItems.length === before) return;
+  if (historyAudioId === id) stopHistoryAudio();
+  deleteEntryAudio(id);
   const saved = persistHistory();
   renderHistory();
   if (saved) showToast(t("historyDeleted"));
@@ -3108,7 +3313,9 @@ function deleteHistoryEntry(id) {
 
 function clearAllHistory() {
   if (!state.historyAvailable) return;
+  stopHistoryAudio();
   state.historyItems = [];
+  clearEntryAudio();
   const saved = persistHistory();
   renderHistory();
   if (saved) showToast(t("historyCleared"));
@@ -3276,7 +3483,8 @@ function wireEvents() {
     const btn = event.target.closest("[data-history-action]");
     if (!btn) return;
     const id = btn.dataset.historyId;
-    if (btn.dataset.historyAction === "open") openHistoryEntry(id);
+    if (btn.dataset.historyAction === "audio") toggleHistoryAudio(id);
+    else if (btn.dataset.historyAction === "open") openHistoryEntry(id);
     else if (btn.dataset.historyAction === "copy") copyHistoryEntry(id);
     else if (btn.dataset.historyAction === "delete") deleteHistoryEntry(id);
   });
