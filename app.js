@@ -3520,7 +3520,7 @@ async function downloadHistoryEntry(id) {
   }
 }
 
-function copyHistoryEntry(id) {
+async function copyHistoryEntry(id) {
   const item = state.historyItems.find((entry) => entry.id === id);
   if (!item) return;
   if (await copyText(item.text)) showToast(t("copied"));
