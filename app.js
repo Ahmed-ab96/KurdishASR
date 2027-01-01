@@ -170,6 +170,7 @@ const dom = {
   historyTools: $("historyTools"),
   historySortBtn: $("historySortBtn"),
   historySortLabel: $("historySortLabel"),
+  historySummary: $("historySummary"),
   historyDownloadAllBtn: $("historyDownloadAllBtn"),
   historyDownloadDocBtn: $("historyDownloadDocBtn"),
   historyBackupBtn: $("historyBackupBtn"),
@@ -4656,6 +4657,15 @@ function formatHistoryTime(ts) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+function formatTotalDuration(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  const pad = (value) => String(value).padStart(2, "0");
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(secs)}` : `${pad(minutes)}:${pad(secs)}`;
+}
+
 function renderHistorySortButton() {
   if (!dom.historySortBtn) return;
   const oldest = state.historySort === "oldest";
@@ -4684,6 +4694,25 @@ function renderHistory() {
     state.historyLangFilter = null;
   }
   const showSearch = available && items.length > 0;
+  if (dom.historySummary) {
+    dom.historySummary.hidden = !showSearch;
+    if (showSearch) {
+      const totalSeconds = items.reduce((sum, item) => {
+        if (item.hasAudio !== true) return sum;
+        const duration = Number(item.audioDuration);
+        return sum + (Number.isFinite(duration) && duration > 0 ? duration : 0);
+      }, 0);
+      const parts = [t("historyTotalsEntries", { count: items.length })];
+      parts.push(
+        totalSeconds > 0
+          ? t("historyTotalsRecordings", { time: formatTotalDuration(totalSeconds) })
+          : t("historyTotalsNoRecordings"),
+      );
+      dom.historySummary.textContent = parts.join(" · ");
+    } else {
+      dom.historySummary.textContent = "";
+    }
+  }
   dom.historySearchWrap.hidden = !showSearch;
   dom.historySearchClear.hidden = state.historyQuery.length === 0;
   dom.historySearchWrap.classList.toggle("has-query", state.historyQuery.length > 0);

@@ -2125,6 +2125,14 @@ mark.find-match.is-active {
   color: var(--danger-ink);
 }
 
+.history-summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
 .history-list {
   display: flex;
   flex-direction: column;
