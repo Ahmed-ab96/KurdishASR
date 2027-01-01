@@ -18,12 +18,20 @@ const STORE_TEXT_SIZE = "kstt-text-size";
 const STORE_AUTO_STOP = "kstt-auto-stop";
 const STORE_SPEECH_RATE = "kstt-speech-rate";
 const STORE_HISTORY_SORT = "kstt-history-sort";
+const STORE_ACCENT = "kstt-accent";
 const STORE_DRAFT = "kstt-draft-v1";
 const HISTORY_KEY = "kstt-history-v1";
 const MAX_HISTORY = 50;
 const AUDIO_DB = "kstt-audio-v1";
 const AUDIO_STORE = "audio";
 const THEMES = ["system", "light", "dark"];
+const ACCENTS = ["red", "blue", "green", "purple"];
+const ACCENT_LABEL_KEYS = {
+  red: "accentRed",
+  blue: "accentBlue",
+  green: "accentGreen",
+  purple: "accentPurple",
+};
 const TEXT_SIZES = ["small", "normal", "large"];
 const AUTO_STOP_OPTIONS = [0, 1, 5, 10, 30];
 const SPEECH_RATES = [0.75, 1, 1.25, 1.5];
@@ -57,6 +65,10 @@ const dom = {
   metaTheme: document.querySelector('meta[name="theme-color"]'),
   themeBtn: $("themeBtn"),
   themeIcon: $("themeIcon"),
+  accentBtn: $("accentBtn"),
+  accentDialog: $("accentDialog"),
+  accentChoices: $("accentChoices"),
+  accentCloseBtn: $("accentCloseBtn"),
   uiLangSelect: $("uiLangSelect"),
   uiLangName: $("uiLangName"),
   speechLangSelect: $("speechLangSelect"),
@@ -291,6 +303,7 @@ const state = {
   uiLang: savedUi || validUiLang(savedSpeech) || fallbackLang,
   speechLang: savedSpeech || savedUi || fallbackLang,
   theme: THEMES.includes(readStore(STORE_THEME)) ? readStore(STORE_THEME) : "system",
+  accent: ACCENTS.includes(readStore(STORE_ACCENT)) ? readStore(STORE_ACCENT) : "red",
   mode: "speak",
   engine: "loading",
   engineError: null,
@@ -1100,6 +1113,54 @@ function updateThemeColor() {
   }
 }
 
+function currentAccentLabel() {
+  return t(ACCENT_LABEL_KEYS[state.accent] || ACCENT_LABEL_KEYS.red);
+}
+
+function renderAccentChoices() {
+  if (!dom.accentChoices) return;
+  dom.accentChoices.innerHTML = "";
+  for (const accent of ACCENTS) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "accent-swatch";
+    button.dataset.accentChoice = accent;
+    button.setAttribute("role", "radio");
+    button.setAttribute("aria-checked", String(state.accent === accent));
+    const label = t(ACCENT_LABEL_KEYS[accent]);
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    if (state.accent === accent) button.innerHTML = ICONS.check;
+    dom.accentChoices.appendChild(button);
+  }
+}
+
+function applyAccent(announce) {
+  dom.html.dataset.accent = state.accent;
+  const label = currentAccentLabel();
+  if (dom.accentBtn) {
+    const aria = t("accentAria", { accent: label });
+    dom.accentBtn.setAttribute("aria-label", aria);
+    dom.accentBtn.title = aria;
+  }
+  renderAccentChoices();
+  if (announce) showToast(t("accentChanged", { accent: label }));
+}
+
+function setAccent(accent) {
+  if (!ACCENTS.includes(accent) || state.accent === accent) return;
+  state.accent = accent;
+  writeStore(STORE_ACCENT, accent);
+  applyAccent(true);
+}
+
+function openAccentDialog() {
+  renderAccentChoices();
+  if (dom.accentDialog && typeof dom.accentDialog.showModal === "function") {
+    dom.accentDialog.showModal();
+  }
+}
+
 function applyTheme(announce) {
   dom.html.dataset.theme = state.theme;
   dom.html.style.colorScheme = state.theme === "system" ? "light dark" : state.theme;
@@ -1144,6 +1205,7 @@ function applyLanguage(options = {}) {
   document.title = `${t("appName")} — ${t("tagline")}`;
   applyStaticI18n();
   applyTheme(false);
+  applyAccent(false);
   renderAll();
   renderTranscript();
   renderHistory();
@@ -5283,6 +5345,17 @@ function wireEvents() {
     if (typeof current.onAction === "function") current.onAction();
   });
   dom.themeBtn.addEventListener("click", cycleTheme);
+  dom.accentBtn.addEventListener("click", openAccentDialog);
+  dom.accentCloseBtn.addEventListener("click", () => dom.accentDialog.close());
+  dom.accentDialog.addEventListener("click", (event) => {
+    if (event.target === dom.accentDialog) dom.accentDialog.close();
+  });
+  dom.accentChoices.addEventListener("click", (event) => {
+    const swatch = event.target.closest("[data-accent-choice]");
+    if (!swatch) return;
+    setAccent(swatch.dataset.accentChoice);
+    dom.accentDialog.close();
+  });
 
   dom.uiLangSelect.addEventListener("change", () => {
     setUiLanguage(dom.uiLangSelect.value);
@@ -5652,6 +5725,12 @@ function wireEvents() {
       event.preventDefault();
       pendingPasteText = null;
       dom.pasteDialog.close();
+    });
+  }
+  if (dom.accentDialog) {
+    dom.accentDialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      dom.accentDialog.close();
     });
   }
 }

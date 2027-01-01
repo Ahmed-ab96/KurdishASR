@@ -23,6 +23,10 @@
         var dark = mode === "dark" || (mode === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute("content", dark ? "#12100D" : "#F7F3EC");
+        var accent = localStorage.getItem("kstt-accent");
+        if (accent === "red" || accent === "blue" || accent === "green" || accent === "purple") {
+          document.documentElement.dataset.accent = accent;
+        }
       } catch (e) {}
     })();
   </script>
@@ -69,6 +73,11 @@
           <option value="persian" lang="fa" dir="rtl">فارسی</option>
         </select>
       </div>
+      <button type="button" class="theme-btn" id="accentBtn">
+        <span class="theme-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" focusable="false"><path d="M12 3a9 9 0 1 0 0 18c1.7 0 2.5-1.2 2.5-2.5 0-.8-.4-1.4-.4-2.1 0-1 .8-1.9 2-1.9h1.6A2.8 2.8 0 0 0 21 11.7C21 6.9 17 3 12 3Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/></svg>
+        </span>
+      </button>
       <button type="button" class="theme-btn" id="themeBtn">
         <span class="theme-icon" id="themeIcon" aria-hidden="true"></span>
       </button>
@@ -418,6 +427,16 @@
       <div class="dialog-actions">
         <button type="button" class="btn btn-ghost" id="pasteCancelBtn" data-i18n="clearCancel">Cancel</button>
         <button type="button" class="btn btn-danger" id="pasteConfirmBtn" data-i18n="importConfirm">Replace</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="dialog" id="accentDialog" aria-labelledby="accentDialogTitle">
+    <div class="dialog-body">
+      <h2 id="accentDialogTitle" data-i18n="accentDialogTitle">Accent colour</h2>
+      <div class="accent-choices" id="accentChoices" role="radiogroup" aria-labelledby="accentDialogTitle"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="accentCloseBtn" data-i18n="accentClose">Close</button>
       </div>
     </div>
   </dialog>

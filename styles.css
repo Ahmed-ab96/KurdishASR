@@ -2133,6 +2133,138 @@ mark.find-match.is-active {
   line-height: 1.5;
 }
 
+/* Accent colour choices */
+
+:root[data-accent="blue"] {
+  --accent: #2f63b0;
+  --accent-hover: #28559a;
+  --accent-soft: #e1eaf7;
+  --on-accent: #ffffff;
+  --accent-glow: rgba(47, 99, 176, 0.24);
+}
+
+:root[data-accent="green"] {
+  --accent: #2b7a55;
+  --accent-hover: #236647;
+  --accent-soft: #e0f1e7;
+  --on-accent: #ffffff;
+  --accent-glow: rgba(43, 122, 85, 0.24);
+}
+
+:root[data-accent="purple"] {
+  --accent: #7a3fb0;
+  --accent-hover: #68348f;
+  --accent-soft: #efe3f8;
+  --on-accent: #ffffff;
+  --accent-glow: rgba(122, 63, 176, 0.24);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-accent="blue"] {
+    --accent: #6fa8f5;
+    --accent-hover: #8dbbff;
+    --accent-soft: #1e2b40;
+    --on-accent: #0f1b2c;
+    --accent-glow: rgba(111, 168, 245, 0.28);
+  }
+
+  :root:not([data-theme="light"])[data-accent="green"] {
+    --accent: #72d3a2;
+    --accent-hover: #90e0b8;
+    --accent-soft: #1c3327;
+    --on-accent: #0e2417;
+    --accent-glow: rgba(114, 211, 162, 0.28);
+  }
+
+  :root:not([data-theme="light"])[data-accent="purple"] {
+    --accent: #c39bf0;
+    --accent-hover: #d5b6f7;
+    --accent-soft: #2e2140;
+    --on-accent: #1c122b;
+    --accent-glow: rgba(195, 155, 240, 0.28);
+  }
+}
+
+:root[data-theme="dark"][data-accent="blue"] {
+  --accent: #6fa8f5;
+  --accent-hover: #8dbbff;
+  --accent-soft: #1e2b40;
+  --on-accent: #0f1b2c;
+  --accent-glow: rgba(111, 168, 245, 0.28);
+}
+
+:root[data-theme="dark"][data-accent="green"] {
+  --accent: #72d3a2;
+  --accent-hover: #90e0b8;
+  --accent-soft: #1c3327;
+  --on-accent: #0e2417;
+  --accent-glow: rgba(114, 211, 162, 0.28);
+}
+
+:root[data-theme="dark"][data-accent="purple"] {
+  --accent: #c39bf0;
+  --accent-hover: #d5b6f7;
+  --accent-soft: #2e2140;
+  --on-accent: #1c122b;
+  --accent-glow: rgba(195, 155, 240, 0.28);
+}
+
+.speak-panel .record-btn {
+  background: radial-gradient(circle at 40% 25%, color-mix(in srgb, var(--accent) 58%, white), var(--accent) 62%, var(--accent-hover) 100%);
+}
+
+.accent-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.accent-swatch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+
+.accent-swatch[data-accent-choice="red"] {
+  background: #b83228;
+}
+
+.accent-swatch[data-accent-choice="blue"] {
+  background: #2f63b0;
+}
+
+.accent-swatch[data-accent-choice="green"] {
+  background: #2b7a55;
+}
+
+.accent-swatch[data-accent-choice="purple"] {
+  background: #7a3fb0;
+}
+
+.accent-swatch[aria-checked="true"] {
+  border-color: var(--text);
+}
+
+.accent-swatch svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .history-list {
   display: flex;
   flex-direction: column;
