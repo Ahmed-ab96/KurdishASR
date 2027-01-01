@@ -1632,6 +1632,16 @@ progress:not([value])::-webkit-progress-value {
   padding: 0;
 }
 
+.transcript-actions .speed-btn {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 44px;
+  padding: 0 8px;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .chip-btn:hover:not(:disabled) {
   background: var(--surface);
   border-color: var(--line-strong);

@@ -87,7 +87,7 @@ Next to the `.txt` download, the transcript actions have a **Download .srt** but
 
 A **Download .doc** button beside it writes the same transcript as a Word-compatible document (`deng-<date>.doc`): an HTML document Word and most word processors open, with the speech language's direction and language on the body and each paragraph as its own paragraph, so Kurdish, Arabic and Persian text keep their direction. A translated toast confirms the save or reports a failure.
 
-A read-aloud button in the transcript actions speaks the current transcript with the device's built-in voices (Web Speech API). Tapping it pauses and resumes reading, a stop button beside it (shown only while reading) stops cleanly, and it picks a voice matching the speech language when the device has one, falling back to the default voice otherwise. Where speech synthesis is unsupported the control hides itself; reading stops when the transcript is cleared, replaced or edited, and a translation toast reports a failure. All labels and aria labels are translated in every interface language.
+A read-aloud button in the transcript actions speaks the current transcript with the device's built-in voices (Web Speech API). Tapping it pauses and resumes reading, a stop button beside it (shown only while reading) stops cleanly, and it picks a voice matching the speech language when the device has one, falling back to the default voice otherwise. A small speed button beside it cycles the reading speed through 0.75×, 1×, 1.25× and 1.5×, applies to reading the transcript and any history entry, is remembered on the device under `kstt-speech-rate`, and announces the new speed with a toast and a translated aria label. Where speech synthesis is unsupported the controls hide themselves; reading stops when the transcript is cleared, replaced or edited, and a translation toast reports a failure. All labels and aria labels are translated in every interface language.
 
 Each history entry has the same read-aloud action for its own saved transcript, using a voice matching that entry's speech language: tapping it speaks the entry, changes to pause and resume while it runs, and shows a stop button beside it while reading. Playing another entry, opening, deleting or clearing entries, or starting to read the transcript stops the current reading cleanly, and the actions are hidden where speech synthesis is unsupported. All of its labels and aria labels are translated in every interface language.
 
@@ -113,7 +113,7 @@ When the app is in the background (the screen is off or another app is in front)
 4. If the app shell is cached but the chosen language's model was never downloaded, opening offline shows the localized “connect once” message and disables file/record until a connection is available.
 5. Browser storage can be cleared by the user or the OS; one online visit is then needed to restore the caches.
 
-The service worker uses relative paths and a versioned shell cache (`kstt-shell-v69`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
+The service worker uses relative paths and a versioned shell cache (`kstt-shell-v70`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
 
 ## Installing on the home screen
 

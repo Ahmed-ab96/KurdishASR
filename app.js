@@ -16,6 +16,7 @@ const STORE_RECENT_SPEECH = "kstt-recent-langs";
 const STORE_HISTORY_ENABLED = "kstt-history-enabled";
 const STORE_TEXT_SIZE = "kstt-text-size";
 const STORE_AUTO_STOP = "kstt-auto-stop";
+const STORE_SPEECH_RATE = "kstt-speech-rate";
 const STORE_DRAFT = "kstt-draft-v1";
 const HISTORY_KEY = "kstt-history-v1";
 const MAX_HISTORY = 50;
@@ -24,6 +25,7 @@ const AUDIO_STORE = "audio";
 const THEMES = ["system", "light", "dark"];
 const TEXT_SIZES = ["small", "normal", "large"];
 const AUTO_STOP_OPTIONS = [0, 1, 5, 10, 30];
+const SPEECH_RATES = [0.75, 1, 1.25, 1.5];
 const TEXT_SIZE_LABEL_KEYS = {
   small: "textSizeSmall",
   normal: "textSizeNormal",
@@ -138,6 +140,8 @@ const dom = {
   readAloudLabel: $("readAloudLabel"),
   readAloudStopBtn: $("readAloudStopBtn"),
   readAloudStopLabel: $("readAloudStopLabel"),
+  readAloudSpeedBtn: $("readAloudSpeedBtn"),
+  readAloudSpeedValue: $("readAloudSpeedValue"),
   importBtn: $("importBtn"),
   importInput: $("importInput"),
   importDialog: $("importDialog"),
@@ -295,6 +299,9 @@ const state = {
   autoStopMinutes: AUTO_STOP_OPTIONS.includes(Number(readStore(STORE_AUTO_STOP)))
     ? Number(readStore(STORE_AUTO_STOP))
     : 0,
+  speechRate: SPEECH_RATES.includes(Number(readStore(STORE_SPEECH_RATE)))
+    ? Number(readStore(STORE_SPEECH_RATE))
+    : 1,
   phase: "idle", // idle | preparing | recording | stopping
   status: { key: "statusEngineLoading", vars: null, tone: "active" },
   pendingRecord: null,
@@ -3808,6 +3815,27 @@ function renderSpeechControls(blocked, hasText) {
     dom.readAloudStopBtn.title = t("readAloudStopAria");
     if (dom.readAloudStopLabel) dom.readAloudStopLabel.textContent = t("readAloudStopAria");
   }
+  if (dom.readAloudSpeedBtn) {
+    dom.readAloudSpeedBtn.hidden = !supported;
+    dom.readAloudSpeedBtn.disabled = !supported;
+    const speed = formatSpeechRate(state.speechRate);
+    const speedAria = t("readAloudSpeedAria", { speed });
+    dom.readAloudSpeedBtn.setAttribute("aria-label", speedAria);
+    dom.readAloudSpeedBtn.title = speedAria;
+    if (dom.readAloudSpeedValue) dom.readAloudSpeedValue.textContent = speed;
+  }
+}
+
+function formatSpeechRate(rate) {
+  return `${rate}×`;
+}
+
+function cycleSpeechRate() {
+  const index = SPEECH_RATES.indexOf(state.speechRate);
+  state.speechRate = SPEECH_RATES[(index + 1) % SPEECH_RATES.length];
+  writeStore(STORE_SPEECH_RATE, String(state.speechRate));
+  renderSpeechControls();
+  showToast(t("readAloudSpeedChanged", { speed: formatSpeechRate(state.speechRate) }));
 }
 
 let speechTarget = null; // null | { kind: "transcript" } | { kind: "history", id }
@@ -3835,6 +3863,7 @@ function speakText(text, langKey, target) {
   const voice = voiceForSpeechLanguage(meta);
   if (voice) utterance.voice = voice;
   utterance.lang = meta.code || meta.htmlLang;
+  utterance.rate = state.speechRate;
   utterance.onend = () => {
     if (speechUtterance !== utterance) return;
     finishSpeech();
@@ -5136,6 +5165,7 @@ function wireEvents() {
   dom.shareBtn.addEventListener("click", shareTranscript);
   dom.readAloudBtn.addEventListener("click", toggleSpeech);
   dom.readAloudStopBtn.addEventListener("click", stopSpeech);
+  dom.readAloudSpeedBtn.addEventListener("click", cycleSpeechRate);
   dom.importBtn.addEventListener("click", () => {
     if (isBusy()) return;
     dom.importInput.click();
