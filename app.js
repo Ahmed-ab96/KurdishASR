@@ -2663,7 +2663,10 @@ function finishFileJob(kind, statusKey = null) {
   }
   renderFileProgress();
   renderControls();
-  if (kind === "done") saveCompletedTranscript();
+  if (kind === "done") {
+    const savedEntry = saveCompletedTranscript();
+    if (savedEntry && job.audioBlob) saveEntryAudioBlob(savedEntry.id, job.audioBlob);
+  }
 }
 
 async function transcribeFileFlow(file) {
@@ -2692,6 +2695,12 @@ async function transcribeFileFlow(file) {
       throw Object.assign(new Error("decode failed"), { code: "decode" });
     }
     if (job.cancelled || state.fileJob !== job) return;
+
+    try {
+      job.audioBlob = buildWavBlob([pcm]);
+    } catch {
+      job.audioBlob = null;
+    }
 
     job.phase = "preparing";
     renderFileProgress();
@@ -3225,14 +3234,8 @@ async function pruneEntryAudio() {
   }
 }
 
-function saveEntryAudio(entryId, chunks) {
-  if (!entryId || !chunks || !chunks.length) return;
-  let blob;
-  try {
-    blob = buildWavBlob(chunks);
-  } catch {
-    return;
-  }
+function saveEntryAudioBlob(entryId, blob) {
+  if (!entryId || !blob) return;
   putEntryAudio(entryId, blob)
     .then(() => {
       const item = state.historyItems.find((entry) => entry.id === entryId);
@@ -3246,6 +3249,17 @@ function saveEntryAudio(entryId, chunks) {
       renderHistory();
     })
     .catch(() => {});
+}
+
+function saveEntryAudio(entryId, chunks) {
+  if (!entryId || !chunks || !chunks.length) return;
+  let blob;
+  try {
+    blob = buildWavBlob(chunks);
+  } catch {
+    return;
+  }
+  saveEntryAudioBlob(entryId, blob);
 }
 
 function stopHistoryAudio() {
