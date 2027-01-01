@@ -103,6 +103,7 @@ const dom = {
   fileCancelBtn: $("fileCancelBtn"),
   fileProgressBar: $("fileProgressBar"),
   fileProgressText: $("fileProgressText"),
+  fileQueueText: $("fileQueueText"),
   statusBar: $("statusBar"),
   statusDot: $("statusDot"),
   statusText: $("statusText"),
@@ -263,6 +264,9 @@ const state = {
   pendingRecord: null,
   activeRecording: null,
   fileJob: null,
+  fileQueue: [],
+  fileQueueTotal: 0,
+  fileQueueDone: 0,
   followTranscript: true,
   historyAvailable: true,
   historyEnabled: readStore(STORE_HISTORY_ENABLED) === "1",
@@ -1431,10 +1435,28 @@ function renderModelsCard() {
   dom.modelsList.appendChild(fragment);
 }
 
+function renderFileQueueText() {
+  if (!dom.fileQueueText) return;
+  const total = state.fileQueueTotal;
+  const show = state.fileJob !== null && total > 1;
+  dom.fileQueueText.hidden = !show;
+  if (!show) {
+    dom.fileQueueText.textContent = "";
+    return;
+  }
+  const current = Math.min(total, state.fileQueueDone + 1);
+  const remaining = Math.max(0, total - state.fileQueueDone - 1);
+  const parts = [t("fileQueueInfo", { current, total, remaining })];
+  const next = state.fileQueue[0];
+  if (next) parts.push(t("fileQueueNext", { name: next.name }));
+  dom.fileQueueText.textContent = parts.join(" · ");
+}
+
 function renderFileProgress() {
   const job = state.fileJob;
   dom.dropzone.hidden = job !== null;
   dom.fileProgress.hidden = job === null;
+  renderFileQueueText();
   if (!job) return;
 
   dom.fileName.textContent = job.file.name;
@@ -2742,6 +2764,12 @@ function onRecordClick() {
 
 // ---------- File upload transcription ----------
 
+function resetFileQueue() {
+  state.fileQueue = [];
+  state.fileQueueTotal = 0;
+  state.fileQueueDone = 0;
+}
+
 function finishFileJob(kind, statusKey = null) {
   const job = state.fileJob;
   if (!job) return;
@@ -2754,6 +2782,13 @@ function finishFileJob(kind, statusKey = null) {
     renderTranscript();
   }
   state.fileJob = null;
+  state.fileQueueDone += 1;
+  if (kind === "done") {
+    const savedEntry = saveCompletedTranscript();
+    if (savedEntry && job.audioBlob) saveEntryAudioBlob(savedEntry.id, job.audioBlob);
+  }
+  const nextFile = kind === "done" && state.fileQueue.length ? state.fileQueue.shift() : null;
+  if (!nextFile) resetFileQueue();
   if (kind === "cancelled") setStatus("cancelled", null, "neutral");
   else if (kind === "error") {
     if (statusKey) setStatus(statusKey, null, "error");
@@ -2762,10 +2797,7 @@ function finishFileJob(kind, statusKey = null) {
   }
   renderFileProgress();
   renderControls();
-  if (kind === "done") {
-    const savedEntry = saveCompletedTranscript();
-    if (savedEntry && job.audioBlob) saveEntryAudioBlob(savedEntry.id, job.audioBlob);
-  }
+  if (nextFile) transcribeFileFlow(nextFile);
 }
 
 async function transcribeFileFlow(file) {
@@ -2843,6 +2875,7 @@ async function transcribeFileFlow(file) {
 function cancelFileJob() {
   const job = state.fileJob;
   if (!job) return;
+  state.fileQueue = [];
   if (job.phase === "transcribing") {
     job.phase = "cancelling";
     job.cancelled = true;
@@ -2854,9 +2887,19 @@ function cancelFileJob() {
   finishFileJob("cancelled");
 }
 
-function onFileChosen(file) {
-  if (!file) return;
-  transcribeFileFlow(file);
+function enqueueFiles(files) {
+  const list = Array.from(files || []).filter(Boolean);
+  if (!list.length) return;
+  if (state.fileJob || state.phase !== "idle" || state.engine !== "ready") return;
+  state.fileQueue = list.slice(1);
+  state.fileQueueTotal = list.length;
+  state.fileQueueDone = 0;
+  transcribeFileFlow(list[0]);
+}
+
+function onFilesChosen(files) {
+  if (!files || !files.length) return;
+  enqueueFiles(files);
 }
 
 // ---------- Transcript editing ----------
@@ -3908,9 +3951,9 @@ function wireEvents() {
 
   dom.chooseFileBtn.addEventListener("click", () => dom.fileInput.click());
   dom.fileInput.addEventListener("change", () => {
-    const file = dom.fileInput.files && dom.fileInput.files[0];
+    const files = dom.fileInput.files ? Array.from(dom.fileInput.files) : [];
     dom.fileInput.value = "";
-    onFileChosen(file);
+    onFilesChosen(files);
   });
   dom.fileCancelBtn.addEventListener("click", cancelFileJob);
 
@@ -3953,8 +3996,8 @@ function wireEvents() {
     dragDepth = 0;
     dom.dropzone.classList.remove("is-dragging");
     if (state.mode !== "upload" || isBusy() || dom.fileInput.disabled) return;
-    const file = event.dataTransfer.files && event.dataTransfer.files[0];
-    onFileChosen(file);
+    const files = event.dataTransfer.files ? Array.from(event.dataTransfer.files) : [];
+    onFilesChosen(files);
   });
 
   dom.copyBtn.addEventListener("click", copyTranscript);

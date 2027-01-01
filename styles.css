@@ -1388,6 +1388,13 @@ progress:not([value])::-webkit-progress-value {
   font-variant-numeric: tabular-nums;
 }
 
+.file-queue-text {
+  margin-top: -6px;
+  color: var(--faint);
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+
 /* Status */
 
 .status-bar {
