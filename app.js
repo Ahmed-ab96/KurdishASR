@@ -19,6 +19,7 @@ const STORE_AUTO_STOP = "kstt-auto-stop";
 const STORE_SPEECH_RATE = "kstt-speech-rate";
 const STORE_HISTORY_SORT = "kstt-history-sort";
 const STORE_ACCENT = "kstt-accent";
+const STORE_WELCOME_SEEN = "kstt-welcome-seen";
 const STORE_DRAFT = "kstt-draft-v1";
 const HISTORY_KEY = "kstt-history-v1";
 const MAX_HISTORY = 50;
@@ -214,6 +215,8 @@ const dom = {
   settingsBackupBtn: $("settingsBackupBtn"),
   settingsRestoreBtn: $("settingsRestoreBtn"),
   settingsRestoreInput: $("settingsRestoreInput"),
+  welcomeSheet: $("welcomeSheet"),
+  welcomeStartBtn: $("welcomeStartBtn"),
 };
 
 const ICONS = {
@@ -4437,6 +4440,21 @@ async function restoreSettingsFile(file) {
   showToast(t("settingsRestored"));
 }
 
+function maybeShowWelcome() {
+  if (!dom.welcomeSheet) return;
+  if (readStore(STORE_WELCOME_SEEN) === "1") return;
+  dom.welcomeSheet.hidden = false;
+  if (dom.welcomeStartBtn) dom.welcomeStartBtn.focus({ preventScroll: true });
+}
+
+function dismissWelcome() {
+  writeStore(STORE_WELCOME_SEEN, "1");
+  if (dom.welcomeSheet) dom.welcomeSheet.hidden = true;
+  if (dom.recordBtn && !dom.recordBtn.disabled) {
+    dom.recordBtn.focus({ preventScroll: true });
+  }
+}
+
 function clearTranscript() {
   stopSpeech();
   acceptDraft();
@@ -6064,6 +6082,7 @@ function wireEvents() {
     dom.settingsRestoreInput.value = "";
     restoreSettingsFile(file);
   });
+  dom.welcomeStartBtn.addEventListener("click", dismissWelcome);
   dom.historyTitleCancelBtn.addEventListener("click", () => {
     pendingHistoryTitleId = null;
     dom.historyTitleDialog.close();
@@ -6241,6 +6260,7 @@ function boot() {
   state.historyAvailable = historyStorageAvailable();
   state.historyItems = state.historyAvailable ? loadHistoryItems() : [];
   applyLanguage({ save: true });
+  maybeShowWelcome();
   setStatus("statusEngineLoading", null, "active");
   registerServiceWorker();
   modelCacheScan = readModelCacheState();

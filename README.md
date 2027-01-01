@@ -25,6 +25,10 @@ https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20f
 
 One tinyasr model file can serve several languages (for example `en-ru-uk.tzf.gz`); `languages.js` records which file each language belongs to, and the list shows a language as downloaded once its file is cached.
 
+## First visit
+
+On the first visit a full-screen welcome sheet opens over the app with the Deng wordmark and three short illustrated steps: transcription runs on this device, it works offline after the first language download, and live dictation needs microphone permission. A full-width **Get started** button closes it and remembers on the device (`kstt-welcome-seen`) so it appears only once; all of its text is translated in every interface language.
+
 ## Language and theme behavior
 
 - **Interface language** (`Kurmancî` / `کوردیی ناوەندی` / `English` / `العربية` / `فارسی`) is its own selector in the header and controls all labels, statuses, errors, direction, and text alignment. Switching it never downloads anything.
@@ -126,7 +130,7 @@ At the bottom of the page, **Back up settings** saves the app's settings — int
 4. If the app shell is cached but the chosen language's model was never downloaded, opening offline shows the localized “connect once” message and disables file/record until a connection is available.
 5. Browser storage can be cleared by the user or the OS; one online visit is then needed to restore the caches.
 
-The service worker uses relative paths and a versioned shell cache (`kstt-shell-v81`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
+The service worker uses relative paths and a versioned shell cache (`kstt-shell-v82`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
 
 ## Installing on the home screen
 
@@ -193,7 +197,7 @@ No cross-origin isolation or `SharedArrayBuffer` is needed because the engine ru
 
 ## Manual test checklist
 
-1. Open the preview. Confirm the engine loads, the model card appears, and the controls unlock.
+1. Open the preview in a fresh profile. Confirm the welcome sheet appears on first visit with the three steps and Get started; dismiss it, reload, and confirm it does not appear again. Confirm the engine loads, the model card appears, and the controls unlock.
 2. Press the theme button: System → Light → Dark → System. In System, switch the device appearance and confirm the app follows live. Reload and confirm no wrong-theme flash. Open the accent colour button, pick each colour and confirm it applies in both light and dark modes with a translated toast, and that the choice survives a reload. Change several settings, use Back up settings, restore a changed state with Restore settings and confirm the languages, theme, accent, auto-stop, reading speed and history sort order return at once with a translated toast.
 3. Try all five interface languages and several speech languages from the list. Confirm every label, status, and error is translated, the right-to-left interfaces (Sorani, Arabic, Persian) mirror the layout, and the transcript direction follows the speech language even when the interface language differs. Pick a language whose model is not on the device (the list says so) and confirm its download starts with progress; pick a language sharing an already downloaded model (Kurmancî ↔ سۆرانی) and confirm no download starts. Reopen the speech picker and confirm the last used languages appear first in the Recently used group, and that a fresh profile shows the usual order.
 4. Upload a Kurdish clip in Kurmanji and in Sorani. Confirm script/direction, progress, an estimated time remaining appearing beside the percentage once progress is under way and changing as it runs, cancel, and the final text. Pick several files at once and confirm they run one after another with the queue line naming the current file, how many remain and the next file, that each finished transcript and its recording are saved to history when history is on, and that Cancel stops the whole queue. On a phone, confirm the screen stays awake during a long upload, that it can sleep again once the queue ends or is cancelled, and that it stays awake again if the app is brought back to the foreground mid-job. Accept the notification permission prompt, start an upload or recording, send the app to the background, and confirm a translated notification appears when it finishes and that nothing shows while the app is in front; deny permission and confirm the transcription still works with no notification.
