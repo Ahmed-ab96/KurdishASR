@@ -115,6 +115,11 @@ const dom = {
   downloadBtn: $("downloadBtn"),
   downloadSrtBtn: $("downloadSrtBtn"),
   shareBtn: $("shareBtn"),
+  importBtn: $("importBtn"),
+  importInput: $("importInput"),
+  importDialog: $("importDialog"),
+  importCancelBtn: $("importCancelBtn"),
+  importConfirmBtn: $("importConfirmBtn"),
   clearBtn: $("clearBtn"),
   editBtn: $("editBtn"),
   editIcon: $("editIcon"),
@@ -267,6 +272,7 @@ let initAssets = null;
 let modelPromise = null;
 let modelCacheScan = null;
 let pendingModelDelete = null;
+let pendingImportFile = null;
 let lidPromise = null;
 let pendingLidLoad = null;
 let pendingDetect = null;
@@ -838,6 +844,8 @@ function renderActions() {
   dom.downloadBtn.setAttribute("aria-label", t("downloadAria"));
   dom.downloadSrtBtn.setAttribute("aria-label", t("downloadSrtAria"));
   dom.shareBtn.setAttribute("aria-label", t("shareAria"));
+  dom.importBtn.disabled = blocked;
+  dom.importBtn.setAttribute("aria-label", t("importAria"));
   dom.clearBtn.setAttribute("aria-label", t("clearAria"));
   updateHistoryDownloadButton();
   renderEditButton();
@@ -3061,6 +3069,49 @@ function clearTranscript() {
   renderAll();
 }
 
+async function importTranscriptFile(file) {
+  if (!file) return;
+  let text;
+  try {
+    text = await file.text();
+  } catch {
+    showToast(t("importFailed"), true);
+    return;
+  }
+  const clean = typeof text === "string" ? text.trim() : "";
+  if (!clean) {
+    showToast(t("importUnreadable"), true);
+    return;
+  }
+  transcript.loadText(clean);
+  state.followTranscript = true;
+  renderTranscript();
+  renderAll();
+  showToast(t("importDone"));
+}
+
+function confirmImport() {
+  const file = pendingImportFile;
+  pendingImportFile = null;
+  if (file) importTranscriptFile(file);
+}
+
+function onImportChosen(file) {
+  if (!file || isBusy()) return;
+  if (!transcript.hasText()) {
+    importTranscriptFile(file);
+    return;
+  }
+  pendingImportFile = file;
+  if (dom.importDialog && typeof dom.importDialog.showModal === "function") {
+    dom.importDialog.showModal();
+  } else if (window.confirm(t("importConfirmTitle"))) {
+    confirmImport();
+  } else {
+    pendingImportFile = null;
+  }
+}
+
 // ---------- Local history ----------
 
 function openAudioDb() {
@@ -3638,6 +3689,26 @@ function wireEvents() {
   dom.downloadBtn.addEventListener("click", downloadTranscript);
   dom.downloadSrtBtn.addEventListener("click", downloadSubtitles);
   dom.shareBtn.addEventListener("click", shareTranscript);
+  dom.importBtn.addEventListener("click", () => {
+    if (isBusy()) return;
+    dom.importInput.click();
+  });
+  dom.importInput.addEventListener("change", () => {
+    const file = dom.importInput.files && dom.importInput.files[0];
+    dom.importInput.value = "";
+    onImportChosen(file);
+  });
+  dom.importCancelBtn.addEventListener("click", () => {
+    pendingImportFile = null;
+    dom.importDialog.close();
+  });
+  dom.importConfirmBtn.addEventListener("click", () => {
+    dom.importDialog.close();
+    confirmImport();
+  });
+  dom.importDialog.addEventListener("click", (event) => {
+    if (event.target === dom.importDialog) dom.importDialog.close();
+  });
   dom.editBtn.addEventListener("click", () => {
     if (state.editing) finishEditing(true);
     else startEditing();
@@ -3775,6 +3846,12 @@ function wireEvents() {
     dom.modelDeleteDialog.addEventListener("cancel", (event) => {
       event.preventDefault();
       dom.modelDeleteDialog.close();
+    });
+  }
+  if (dom.importDialog) {
+    dom.importDialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      dom.importDialog.close();
     });
   }
 }
