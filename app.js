@@ -104,6 +104,7 @@ const dom = {
   statusText: $("statusText"),
   offlineChip: $("offlineChip"),
   transcript: $("transcript"),
+  transcriptCount: $("transcriptCount"),
   copyBtn: $("copyBtn"),
   textSizeBtn: $("textSizeBtn"),
   textSizeGlyph: $("textSizeGlyph"),
@@ -536,7 +537,46 @@ function appendWords(parent, words, kind, leadingSpace) {
   }
 }
 
+let graphemeSegmenter;
+
+function countGraphemes(text) {
+  if (graphemeSegmenter === undefined) {
+    try {
+      graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    } catch {
+      graphemeSegmenter = null;
+    }
+  }
+  let count = 0;
+  if (graphemeSegmenter) {
+    for (const part of graphemeSegmenter.segment(text)) {
+      if (part.segment === "\n" || part.segment === "\r" || part.segment === "\r\n") continue;
+      count++;
+    }
+    return count;
+  }
+  for (const ch of Array.from(text)) {
+    if (ch !== "\n" && ch !== "\r") count++;
+  }
+  return count;
+}
+
+function updateTranscriptCount(sourceText = null) {
+  if (!dom.transcriptCount) return;
+  const text = (sourceText === null ? transcript.toText() : String(sourceText || "")).trim();
+  if (!text) {
+    dom.transcriptCount.hidden = true;
+    dom.transcriptCount.textContent = "";
+    return;
+  }
+  const words = (text.match(/\S+/gu) || []).length;
+  const chars = countGraphemes(text);
+  dom.transcriptCount.hidden = false;
+  dom.transcriptCount.textContent = `${t("countWords")}: ${words} · ${t("countChars")}: ${chars}`;
+}
+
 function renderTranscript() {
+  updateTranscriptCount();
   const el = dom.transcript;
   const meta = speechMeta(state.speechLang);
   el.dir = meta.dir;
@@ -3498,6 +3538,9 @@ function wireEvents() {
   });
   dom.transcript.addEventListener("paste", onTranscriptPaste);
   dom.transcript.addEventListener("keydown", onTranscriptKeydown);
+  dom.transcript.addEventListener("input", () => {
+    if (state.editing) updateTranscriptCount(dom.transcript.innerText);
+  });
   dom.transcript.addEventListener("click", onTranscriptWordClick);
 
   dom.clearBtn.addEventListener("click", () => {

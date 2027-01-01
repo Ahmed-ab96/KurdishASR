@@ -1608,6 +1608,15 @@ progress:not([value])::-webkit-progress-value {
   line-height: 2.05;
 }
 
+.transcript-count {
+  margin: 0;
+  padding: 6px 18px 12px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
 .text-size-glyph {
   font-weight: 800;
   line-height: 1;

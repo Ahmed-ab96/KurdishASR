@@ -68,6 +68,8 @@ The transcript area has an **Edit** button (pencil) next to its title. It edits 
 
 A text-size button in the transcript actions cycles the transcript area between small, normal and large text, remembers the choice on the device under `kstt-text-size`, and announces the new size with a toast and a translated label and aria label. Only the transcript text changes size; the rest of the interface stays as it is.
 
+A small count line at the bottom of the transcript card shows the word and character totals of the transcript's plain text, updates as text is dictated, loaded or edited, and hides when the transcript is empty. Characters are counted as whole grapheme clusters so letters with marks, joined scripts and emoji are not split.
+
 ## Exporting subtitles
 
 Next to the `.txt` download, the transcript actions have a **Download .srt** button that writes the transcript as SubRip subtitles (`deng-<date>.srt`). It uses the word timestamps the engine returns, grouping words into short cues (at most about four seconds or 84 characters, split at sentence ends) and keeping the speech language's script. Words without timestamps, such as text loaded from history or typed by hand, get estimated timings so the export still works. A toast confirms the file was saved.
@@ -84,7 +86,7 @@ The **Share** button in the transcript actions opens the device's share sheet wi
 4. If the app shell is cached but the chosen language's model was never downloaded, opening offline shows the localized “connect once” message and disables file/record until a connection is available.
 5. Browser storage can be cleared by the user or the OS; one online visit is then needed to restore the caches.
 
-The service worker uses relative paths and a versioned shell cache (`kstt-shell-v36`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
+The service worker uses relative paths and a versioned shell cache (`kstt-shell-v37`). When shell files change, increment the cache name in `sw.js` so old assets are replaced on the next online visit. The model caches are deliberately separate and are not deleted by shell updates.
 
 ## Running locally
 
@@ -152,5 +154,5 @@ No cross-origin isolation or `SharedArrayBuffer` is needed because the engine ru
 8. Reload and transcribe again. Confirm the model loads from cache without downloading, and switching between languages that share a model does not re-download it. In the Language models card, check the sizes and total, delete a shared model and confirm the confirmation names every language it removes and the card then flags the selected language as needing a download.
 9. Load the model once, then go offline and reload. Confirm live and upload flows still work. Clear site data / use a fresh profile offline and confirm the connect-once message.
 10. Deny microphone permission and upload a corrupt file. Confirm clear translated errors.
-11. Check phone-width layout, long Kurdish strings, touch targets, focus rings, and both themes. Cycle the transcript text size and confirm only the transcript changes and the choice survives a reload.
+11. Check phone-width layout, long Kurdish strings, touch targets, focus rings, and both themes. Cycle the transcript text size and confirm only the transcript changes and the choice survives a reload. Confirm the count line updates while dictating and editing and hides when the transcript is empty.
 12. After deploying to Vercel, open the production URL on a phone and confirm the HTTPS microphone and offline caching. Push a small change and confirm automatic deployment.
