@@ -189,6 +189,7 @@ const ICONS = {
   historyAudioShare: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M17 12V5"/><path d="m14.5 7.5 2.5-2.5 2.5 2.5"/></svg>`,
   pushpin: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5Z"/><path d="M12 14v6"/></svg>`,
   tag: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 11V5a1 1 0 0 1 1-1h6l9 9-7 7-9-9Z"/><circle cx="8.5" cy="8.5" r="1.2"/></svg>`,
+  historyTextDownload: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M12 17v-6"/><path d="m9 14 3 3 3-3"/></svg>`,
   audioRemove: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="m16 9 5 5"/><path d="m21 9-5 5"/></svg>`,
   speaker: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>`,
   edit: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m13.5 6.5 3 3"/></svg>`,
@@ -3490,7 +3491,21 @@ async function shareTranscript() {
   else showToast(t("copyFailed"), true);
 }
 
-async function copyHistoryEntry(id) {
+async function downloadHistoryEntry(id) {
+  const item = state.historyItems.find((entry) => entry.id === id);
+  if (!item) return;
+  try {
+    const lang = speechMeta(item.lang);
+    const meta = `${formatHistoryTime(item.ts)} · ${lang.label}`;
+    const heading = item.title ? `${item.title}\n${meta}` : meta;
+    downloadFile(`${heading}\n${item.text}`, "text/plain;charset=utf-8", `deng-${downloadStamp()}.txt`);
+    showToast(t("historyEntryDownloaded"));
+  } catch {
+    showToast(t("historyEntryDownloadFailed"), true);
+  }
+}
+
+function copyHistoryEntry(id) {
   const item = state.historyItems.find((entry) => entry.id === id);
   if (!item) return;
   if (await copyText(item.text)) showToast(t("copied"));
@@ -4711,7 +4726,21 @@ function renderHistory() {
     shareText.textContent = t("share");
     shareBtn.append(shareIcon, shareText);
 
-    actions.append(openBtn, copyBtn, shareBtn, deleteBtn);
+    const entryDownloadBtn = document.createElement("button");
+    entryDownloadBtn.type = "button";
+    entryDownloadBtn.className = "chip-btn";
+    entryDownloadBtn.dataset.historyAction = "download";
+    entryDownloadBtn.dataset.historyId = item.id;
+    entryDownloadBtn.setAttribute("aria-label", t("historyEntryDownloadAria"));
+    entryDownloadBtn.title = t("historyEntryDownloadAria");
+    const entryDownloadIcon = document.createElement("span");
+    entryDownloadIcon.setAttribute("aria-hidden", "true");
+    entryDownloadIcon.innerHTML = ICONS.historyTextDownload;
+    const entryDownloadText = document.createElement("span");
+    entryDownloadText.textContent = t("historyEntryDownload");
+    entryDownloadBtn.append(entryDownloadIcon, entryDownloadText);
+
+    actions.append(openBtn, copyBtn, shareBtn, entryDownloadBtn, deleteBtn);
     li.append(head, text, actions);
     fragment.appendChild(li);
   }
@@ -5093,6 +5122,7 @@ function wireEvents() {
     else if (btn.dataset.historyAction === "title") openHistoryTitleDialog(id);
     else if (btn.dataset.historyAction === "copy") copyHistoryEntry(id);
     else if (btn.dataset.historyAction === "share") shareHistoryEntry(id);
+    else if (btn.dataset.historyAction === "download") downloadHistoryEntry(id);
     else if (btn.dataset.historyAction === "delete") deleteHistoryEntry(id);
   });
   dom.historyDownloadAllBtn.addEventListener("click", downloadHistoryAll);
