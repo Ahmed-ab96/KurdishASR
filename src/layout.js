@@ -47,7 +47,16 @@ function arrangeControls() {
   const sheet = document.createElement("dialog");
   sheet.className = "sheet";
   sheet.id = "settingsSheet";
-  sheet.innerHTML = `<div class="sheet-body"><h2 data-i18n="historyMenuSettings">Settings</h2><div class="sheet-actions"></div><button type="button" class="sheet-close" data-sheet-close data-i18n="sheetClose">Close</button></div>`;
+  sheet.innerHTML = `<div class="sheet-body"><h2 data-i18n="historyMenuSettings">Settings</h2><div class="sheet-actions"></div><div class="sheet-actions">
+    <button type="button" class="sheet-action" id="settingsBackupBtn" aria-label="Back up app settings to a file" data-i18n-aria-label="settingsBackupAria">
+      <span class="sheet-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="3" y="5" width="18" height="4" rx="1"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M12 17v-6"/><path d="m9 14 3-3 3 3"/></svg></span>
+      <span class="sheet-action-label" data-i18n="settingsBackup">Back up settings</span>
+    </button>
+    <button type="button" class="sheet-action" id="settingsRestoreBtn" aria-label="Restore app settings from a backup file" data-i18n-aria-label="settingsRestoreAria">
+      <span class="sheet-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="3" y="5" width="18" height="4" rx="1"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M12 11v6"/><path d="m9 14 3 3 3-3"/></svg></span>
+      <span class="sheet-action-label" data-i18n="settingsRestore">Restore settings</span>
+    </button>
+  </div><button type="button" class="sheet-close" data-sheet-close data-i18n="sheetClose">Close</button></div>`;
   sheet.querySelector(".sheet-actions").append(
     byId("autoLangToggle").closest("label"),
     byId("autoStopRow"),
@@ -56,6 +65,8 @@ function arrangeControls() {
   document.body.append(sheet);
   initSheet(sheet);
   byId("modelsOpenBtn").addEventListener("click", () => closeSheet(sheet));
+  byId("settingsBackupBtn").addEventListener("click", () => closeSheet(sheet));
+  byId("settingsRestoreBtn").addEventListener("click", () => closeSheet(sheet));
 
   const open = document.createElement("button");
   open.type = "button";
