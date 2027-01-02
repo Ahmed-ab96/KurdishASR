@@ -17,7 +17,7 @@ import {
   transcript,
 } from "./transcript.js";
 import { stopSpeech } from "./read-aloud.js";
-import { buildSrtText, buildWordCues } from "./srt.js";
+import { buildGroupedCues, buildSrtText, buildWordCues } from "./srt.js";
 
 export const transcriptActionsRuntime = {
   pendingImportFile: null,
@@ -70,10 +70,25 @@ function collectSubtitleWords() {
 }
 
 export function downloadSubtitles() {
-  const cues = buildWordCues(collectSubtitleWords());
+  const cues = buildGroupedCues(collectSubtitleWords());
   if (!cues.length) return;
   try {
     downloadFile(buildSrtText(cues), "application/x-subrip;charset=utf-8", `deng-${downloadStamp()}.srt`);
+    showToast(t("srtSaved"));
+  } catch {
+    showToast(t("srtFailed"), true);
+  }
+}
+
+export function downloadWordSubtitles() {
+  const cues = buildWordCues(collectSubtitleWords());
+  if (!cues.length) return;
+  try {
+    downloadFile(
+      buildSrtText(cues),
+      "application/x-subrip;charset=utf-8",
+      `deng-${downloadStamp()}-words.srt`,
+    );
     showToast(t("srtSaved"));
   } catch {
     showToast(t("srtFailed"), true);

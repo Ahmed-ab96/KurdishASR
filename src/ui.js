@@ -85,6 +85,7 @@ export function renderActions() {
   dom.copyBtn.disabled = blocked || !hasText;
   dom.downloadBtn.disabled = blocked || !hasText;
   dom.downloadSrtBtn.disabled = blocked || !hasText;
+  dom.downloadWordSrtBtn.disabled = blocked || !hasText;
   dom.downloadDocBtn.disabled = blocked || !hasText;
   dom.printBtn.hidden = typeof window.print !== "function";
   dom.printBtn.disabled = blocked || !hasText;
@@ -93,6 +94,7 @@ export function renderActions() {
   dom.copyBtn.setAttribute("aria-label", t("copyAria"));
   dom.downloadBtn.setAttribute("aria-label", t("downloadAria"));
   dom.downloadSrtBtn.setAttribute("aria-label", t("downloadSrtAria"));
+  dom.downloadWordSrtBtn.setAttribute("aria-label", t("downloadWordSrtAria"));
   dom.downloadDocBtn.setAttribute("aria-label", t("downloadDocAria"));
   dom.printBtn.setAttribute("aria-label", t("printAria"));
   dom.printBtn.title = t("printAria");

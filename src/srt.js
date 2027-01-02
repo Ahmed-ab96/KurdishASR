@@ -1,4 +1,8 @@
-// Shared SubRip subtitle helpers: one cue per word, using the engine's word timestamps.
+// Shared SubRip subtitle helpers for phrase-grouped and word-by-word exports.
+const SRT_MAX_CUE_SECONDS = 4;
+const SRT_MAX_CUE_CHARS = 84;
+const SENTENCE_END = /[.!?…؟۔։।]["'»”’)\]]*$/u;
+
 export function formatSrtTime(seconds) {
   const total = Math.max(0, Math.round(seconds * 1000));
   const ms = total % 1000;
@@ -7,6 +11,70 @@ export function formatSrtTime(seconds) {
   const h = Math.floor(total / 3600000);
   const pad = (value, width = 2) => String(value).padStart(width, "0");
   return `${pad(h)}:${pad(m)}:${pad(s)},${pad(ms, 3)}`;
+}
+
+export function buildGroupedCues(words) {
+  const known = (words || []).filter(
+    (word) =>
+      word &&
+      typeof word.text === "string" &&
+      word.text &&
+      word.text !== "\n" &&
+      word.text !== "\n\n",
+  );
+  if (!known.length) return [];
+  const cues = [];
+  let cue = null;
+  let nextAuto = 0;
+  for (const word of known) {
+    const start =
+      typeof word.start === "number" && Number.isFinite(word.start)
+        ? Math.max(0, word.start)
+        : nextAuto;
+    const minDuration = Math.max(0.18, word.text.length * 0.055);
+    const end =
+      typeof word.end === "number" && Number.isFinite(word.end) && word.end > start
+        ? word.end
+        : start + minDuration;
+    nextAuto = end;
+    if (cue) {
+      const previousWord = cue.words[cue.words.length - 1];
+      const tooLong = joinWordText([...cue.words, word]).length > SRT_MAX_CUE_CHARS;
+      const tooLate = start - cue.start > SRT_MAX_CUE_SECONDS;
+      const sentenceEnd = SENTENCE_END.test(String(previousWord.text || "").trim());
+      if (tooLong || tooLate || sentenceEnd) {
+        cues.push(cue);
+        cue = null;
+      }
+    }
+    if (!cue) cue = { start, end, words: [word] };
+    else {
+      cue.words.push(word);
+      cue.end = Math.max(cue.end, end);
+    }
+  }
+  if (cue) cues.push(cue);
+  let previousEnd = 0;
+  const result = [];
+  for (const item of cues) {
+    const start = item.start < previousEnd ? previousEnd : item.start;
+    const end = item.end > start ? item.end : start + 0.4;
+    previousEnd = end;
+    result.push({ start, end, text: joinWordText(item.words) });
+  }
+  return result;
+}
+
+function joinWordText(words) {
+  let out = "";
+  let hasWord = false;
+  for (const word of words || []) {
+    if (!word || typeof word.text !== "string") continue;
+    if (hasWord && !word.join) out += " ";
+    out += word.text;
+    hasWord = true;
+  }
+  return out;
 }
 
 export function buildWordCues(words) {

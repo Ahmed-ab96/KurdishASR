@@ -1,5 +1,5 @@
 // History row buttons, and loading the tapped entry's own recording into the player.
-import { buildWordCues, formatSrtTime, hasGroupedCues, splitGroupedCues } from "./srt.js";
+import { buildGroupedCues, buildWordCues, formatSrtTime, hasGroupedCues, splitGroupedCues } from "./srt.js";
 const byId = (id) => document.getElementById(id);
 const load = () =>
   Promise.all([
@@ -46,31 +46,51 @@ async function saveTimings() {
   }
 }
 
+function groupedCuesFromWords(cues) {
+  const words = (cues || []).map(([start, end, text]) => ({ start, end, text, join: false }));
+  return buildGroupedCues(words).map((cue) => [cue.start, cue.end, cue.text]);
+}
+
 async function addSrtAction(actions) {
   const id = actions.querySelector("[data-history-id]")?.dataset.historyId;
   const stored = id && readTimings()[id];
-  const cues = stored && hasGroupedCues(stored) ? splitGroupedCues(stored) : stored;
-  if (!cues || actions.querySelector(".srt-action")) return;
+  if (!Array.isArray(stored) || !stored.length || actions.querySelector(".srt-action")) return;
+  const legacyGrouped = hasGroupedCues(stored);
+  const phraseCues = legacyGrouped ? stored : groupedCuesFromWords(stored);
+  const wordCues = legacyGrouped ? splitGroupedCues(stored) : stored;
+  if (!phraseCues.length && !wordCues.length) return;
   const [, , , { t, saveBlob, downloadStamp }, , ui] = await load();
   if (actions.querySelector(".srt-action")) return;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "sheet-action srt-action";
-  button.innerHTML = `<span class="sheet-action-icon">${byId("downloadSrtBtn").querySelector("svg").outerHTML}</span><span class="sheet-action-label"></span>`;
-  button.lastElementChild.textContent = t("downloadSrt");
-  button.addEventListener("click", () => {
-    const text = cues
-      .map(([start, end, line], i) => `${i + 1}\n${formatSrtTime(start)} --> ${formatSrtTime(end)}\n${line}\n`)
-      .join("\n");
-    byId("historyEntrySheet").close();
-    try {
-      saveBlob(new Blob([text], { type: "application/x-subrip;charset=utf-8" }), `deng-${downloadStamp()}.srt`);
-      ui.showToast(t("srtSaved"));
-    } catch {
-      ui.showToast(t("srtFailed"), true);
-    }
-  });
-  actions.prepend(button);
+  const icon = byId("downloadSrtBtn").querySelector("svg").outerHTML;
+  const make = (className, labelKey, cues, suffix) => {
+    if (!cues.length) return null;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `sheet-action ${className}`;
+    button.innerHTML = `<span class="sheet-action-icon">${icon}</span><span class="sheet-action-label"></span>`;
+    button.lastElementChild.textContent = t(labelKey);
+    button.addEventListener("click", () => {
+      const text = cues
+        .map(([start, end, line], i) => `${i + 1}\n${formatSrtTime(start)} --> ${formatSrtTime(end)}\n${line}\n`)
+        .join("\n");
+      byId("historyEntrySheet").close();
+      try {
+        saveBlob(
+          new Blob([text], { type: "application/x-subrip;charset=utf-8" }),
+          `deng-${downloadStamp()}${suffix}.srt`,
+        );
+        ui.showToast(t("srtSaved"));
+      } catch {
+        ui.showToast(t("srtFailed"), true);
+      }
+    });
+    return button;
+  };
+  const buttons = [
+    make("srt-action", "downloadSrt", phraseCues, ""),
+    make("srt-action srt-word-action", "downloadWordSrt", wordCues, "-words"),
+  ].filter(Boolean);
+  if (buttons.length) actions.prepend(...buttons);
 }
 
 async function showEntryRecording(id) {

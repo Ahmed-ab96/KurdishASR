@@ -55,6 +55,7 @@ import {
   downloadDoc,
   downloadSubtitles,
   downloadTranscript,
+  downloadWordSubtitles,
   onImportChosen,
   onPasteClick,
   shareTranscript,
@@ -260,6 +261,7 @@ export function wireEvents() {
   dom.textSizeBtn.addEventListener("click", cycleTextSize);
   dom.downloadBtn.addEventListener("click", downloadTranscript);
   dom.downloadSrtBtn.addEventListener("click", downloadSubtitles);
+  dom.downloadWordSrtBtn.addEventListener("click", downloadWordSubtitles);
   dom.downloadDocBtn.addEventListener("click", downloadDoc);
   dom.printBtn.addEventListener("click", printTranscript);
   dom.shareBtn.addEventListener("click", shareTranscript);

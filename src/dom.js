@@ -89,6 +89,7 @@ export const dom = {
   textSizeLabel: $("textSizeLabel"),
   downloadBtn: $("downloadBtn"),
   downloadSrtBtn: $("downloadSrtBtn"),
+  downloadWordSrtBtn: $("downloadWordSrtBtn"),
   downloadDocBtn: $("downloadDocBtn"),
   printBtn: $("printBtn"),
   shareBtn: $("shareBtn"),

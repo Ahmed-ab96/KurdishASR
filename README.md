@@ -48,7 +48,7 @@ One tinyasr model file can serve several languages (for example `en-ru-uk.tzf.gz
 - `transcript.js` — transcript model, paragraph grouping, rendering, counts, drafts and editing.
 - `find.js` — find-in-transcript highlighting and navigation.
 - `transcript-actions.js` — copy, share, text/SRT/DOC downloads, import, paste and clear.
-- `srt.js` — word-by-word SubRip cue building and time formatting for transcript and history exports.
+- `srt.js` — phrase-grouped and word-by-word SubRip cue building and time formatting for transcript and history exports.
 - `print.js` — transcript and history-entry print sheets.
 - `read-aloud.js` — speech synthesis for the transcript and history entries, speed and voice picking.
 - `notifications.js` — background transcription notifications.
@@ -131,7 +131,7 @@ The transcript in progress is also kept as a local draft (`kstt-draft-v1`, in th
 
 ## Exporting subtitles
 
-Next to the `.txt` download, the transcript actions have a **Download .srt** button that writes the transcript as SubRip subtitles (`deng-<date>.srt`). It uses the word timestamps the engine returns, giving every word its own cue (punctuation that joins the previous word is folded into that word's cue) and keeping the speech language's script. Cues are kept in order without overlapping, and words without timestamps, such as text loaded from history or typed by hand, get estimated timings so the export still works. A toast confirms the file was saved. Saved history entries that kept word timings offer the same word-by-word **Download .srt** action from their More sheet; entries timed before word-by-word export split their stored phrases across their words.
+Next to the `.txt` download, the transcript actions have a **Download .srt** button that writes the transcript as phrase-grouped SubRip subtitles (`deng-<date>.srt`) using the word timestamps the engine returns: words are grouped into short cues (at most about four seconds or 84 characters, split at sentence ends) and the speech language's script is kept. Beside it, **Download word-by-word .srt** writes the same transcript as one cue per word (`deng-<date>-words.srt`), folding punctuation that joins the previous word into that word's cue and keeping cues ordered without overlapping. Words without timestamps, such as text loaded from history or typed by hand, get estimated timings in both exports so they still work, and a toast confirms the save. Saved history entries that kept word timings offer both **Download .srt** actions from their More sheet too.
 
 A **Download .doc** button beside it writes the same transcript as a Word-compatible document (`deng-<date>.doc`): an HTML document Word and most word processors open, with the speech language's direction and language on the body and each paragraph as its own paragraph, so Kurdish, Arabic and Persian text keep their direction. A translated toast confirms the save or reports a failure.
 
