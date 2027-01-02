@@ -1,4 +1,5 @@
 // History row buttons, and loading the tapped entry's own recording into the player.
+import { buildWordCues, formatSrtTime, hasGroupedCues, splitGroupedCues } from "./srt.js";
 const byId = (id) => document.getElementById(id);
 const load = () =>
   Promise.all([
@@ -33,21 +34,7 @@ async function saveTimings() {
   const own = words.slice(Math.max(0, from));
   if (flat(wordsToText(own)) !== flat(item.text) || !own.every((w) => Number.isFinite(w.start))) return;
 
-  const cues = [];
-  let group = [];
-  const flush = () => {
-    if (!group.length) return;
-    const start = group[0].start;
-    const last = group[group.length - 1];
-    cues.push([start, last.end > start ? last.end : start + 0.4, wordsToText(group)]);
-    group = [];
-  };
-  for (const word of own) {
-    if (group.length && (word.start - group[0].start > 4 || wordsToText([...group, word]).length > 84)) flush();
-    group.push(word);
-    if (/[.!?\u061f\u06d4]$/.test(word.text)) flush();
-  }
-  flush();
+  const cues = buildWordCues(own).map((cue) => [cue.start, cue.end, cue.text]);
 
   const ids = new Set(state.historyItems.map((entry) => entry.id));
   const kept = Object.fromEntries(Object.entries(all).filter(([id]) => ids.has(id)));
@@ -59,12 +46,10 @@ async function saveTimings() {
   }
 }
 
-const srtTime = (seconds) =>
-  new Date(Math.round(seconds * 1000)).toISOString().slice(11, 23).replace(".", ",");
-
 async function addSrtAction(actions) {
   const id = actions.querySelector("[data-history-id]")?.dataset.historyId;
-  const cues = id && readTimings()[id];
+  const stored = id && readTimings()[id];
+  const cues = stored && hasGroupedCues(stored) ? splitGroupedCues(stored) : stored;
   if (!cues || actions.querySelector(".srt-action")) return;
   const [, , , { t, saveBlob, downloadStamp }, , ui] = await load();
   if (actions.querySelector(".srt-action")) return;
@@ -75,7 +60,7 @@ async function addSrtAction(actions) {
   button.lastElementChild.textContent = t("downloadSrt");
   button.addEventListener("click", () => {
     const text = cues
-      .map(([start, end, line], i) => `${i + 1}\n${srtTime(start)} --> ${srtTime(end)}\n${line}\n`)
+      .map(([start, end, line], i) => `${i + 1}\n${formatSrtTime(start)} --> ${formatSrtTime(end)}\n${line}\n`)
       .join("\n");
     byId("historyEntrySheet").close();
     try {

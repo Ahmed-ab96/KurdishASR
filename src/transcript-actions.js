@@ -10,15 +10,14 @@ import { dom } from "./dom.js";
 import { isBusy, renderAll, setStatus, showToast } from "./ui.js";
 import {
   acceptDraft,
-  endsSentence,
   flushDraftSave,
   isBreakWord,
   isWord,
   renderTranscript,
   transcript,
-  wordsToText,
 } from "./transcript.js";
 import { stopSpeech } from "./read-aloud.js";
+import { buildSrtText, buildWordCues } from "./srt.js";
 
 export const transcriptActionsRuntime = {
   pendingImportFile: null,
@@ -57,82 +56,21 @@ export function downloadTranscript() {
   }
 }
 
-const SRT_MAX_CUE_SECONDS = 4;
-const SRT_MAX_CUE_CHARS = 84;
-
-function formatSrtTime(seconds) {
-  const total = Math.max(0, Math.round(seconds * 1000));
-  const ms = total % 1000;
-  const s = Math.floor(total / 1000) % 60;
-  const m = Math.floor(total / 60000) % 60;
-  const h = Math.floor(total / 3600000);
-  const pad = (value, width = 2) => String(value).padStart(width, "0");
-  return `${pad(h)}:${pad(m)}:${pad(s)},${pad(ms, 3)}`;
-}
-
-function buildSubtitleCues() {
-  const known = [];
+function collectSubtitleWords() {
+  const words = [];
   for (const paragraph of transcript.paragraphs) {
     for (const word of paragraph) {
-      if (isWord(word) && !isBreakWord(word)) known.push(word);
+      if (isWord(word) && !isBreakWord(word)) words.push(word);
     }
   }
   for (const word of [...transcript.open, ...transcript.tail]) {
-    if (isWord(word) && !isBreakWord(word)) known.push(word);
+    if (isWord(word) && !isBreakWord(word)) words.push(word);
   }
-  if (!known.length) return [];
-
-  const cues = [];
-  let cue = null;
-  let nextAuto = 0;
-  for (const word of known) {
-    const start =
-      typeof word.start === "number" && Number.isFinite(word.start) ? Math.max(0, word.start) : nextAuto;
-    const minDuration = Math.max(0.18, String(word.text || "").length * 0.055);
-    const end =
-      typeof word.end === "number" && Number.isFinite(word.end) && word.end > start
-        ? word.end
-        : start + minDuration;
-    nextAuto = end;
-
-    if (cue) {
-      const previousWord = cue.words[cue.words.length - 1];
-      const tooLong = wordsToText([...cue.words, word]).length > SRT_MAX_CUE_CHARS;
-      const tooLate = start - cue.start > SRT_MAX_CUE_SECONDS;
-      const sentenceEnd = endsSentence(previousWord.text || "");
-      if (tooLong || tooLate || sentenceEnd) {
-        cues.push(cue);
-        cue = null;
-      }
-    }
-    if (!cue) cue = { start, end, words: [word] };
-    else {
-      cue.words.push(word);
-      cue.end = Math.max(cue.end, end);
-    }
-  }
-  if (cue) cues.push(cue);
-
-  let previousEnd = 0;
-  for (const item of cues) {
-    if (item.start < previousEnd) item.start = previousEnd;
-    if (!(item.end > item.start)) item.end = item.start + 0.4;
-    previousEnd = item.end;
-  }
-  return cues;
-}
-
-function buildSrtText(cues) {
-  return cues
-    .map((cue, index) => {
-      const text = wordsToText(cue.words);
-      return `${index + 1}\n${formatSrtTime(cue.start)} --> ${formatSrtTime(cue.end)}\n${text}\n`;
-    })
-    .join("\n");
+  return words;
 }
 
 export function downloadSubtitles() {
-  const cues = buildSubtitleCues();
+  const cues = buildWordCues(collectSubtitleWords());
   if (!cues.length) return;
   try {
     downloadFile(buildSrtText(cues), "application/x-subrip;charset=utf-8", `deng-${downloadStamp()}.srt`);
