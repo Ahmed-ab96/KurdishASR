@@ -1,3 +1,5 @@
+import { initSheet, openSheet, closeSheet } from "./sheets.js";
+
 // Loads the HTML partials that make up the page before the app boots.
 const TOP_PARTIALS = ["welcome.html", "header.html"];
 const MAIN_PARTIALS = [
@@ -31,21 +33,45 @@ function replaceWithFragment(placeholder, html) {
   placeholder.replaceWith(template.content);
 }
 
-// Keeps the main screen to record, upload, copy and share; the rest lives in More.
+// Fixed bottom bar (record + upload); actions sit by the text, settings by the language.
+const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>`;
+
 function arrangeControls() {
   const byId = (id) => document.getElementById(id);
-  const sheet = byId("transcriptMoreSheet");
-  const list = sheet.querySelector(".sheet-actions");
+  const moreList = byId("transcriptMoreSheet").querySelector(".sheet-actions");
   const moved = [byId("readAloudBtn"), byId("downloadBtn")];
   moved.forEach((button) => (button.className = "sheet-action"));
-  list.prepend(...moved);
-  list.append(
+  moreList.prepend(...moved);
+
+  const sheet = document.createElement("dialog");
+  sheet.className = "sheet";
+  sheet.id = "settingsSheet";
+  sheet.innerHTML = `<div class="sheet-body"><h2 data-i18n="historyMenuSettings">Settings</h2><div class="sheet-actions"></div><button type="button" class="sheet-close" data-sheet-close data-i18n="sheetClose">Close</button></div>`;
+  sheet.querySelector(".sheet-actions").append(
     byId("autoLangToggle").closest("label"),
     byId("autoStopRow"),
     byId("modelsOpenBtn"),
   );
-  byId("transcriptMoreTitle").dataset.i18n = "more";
-  byId("controlCard").append(byId("transcriptMoreBtn"));
+  document.body.append(sheet);
+  initSheet(sheet);
+  byId("modelsOpenBtn").addEventListener("click", () => closeSheet(sheet));
+
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "settings-btn";
+  open.innerHTML = `${GEAR}<span data-i18n="historyMenuSettings">Settings</span>`;
+  open.addEventListener("click", () => openSheet(sheet, open));
+  byId("controlCard").querySelector(".control-row").append(open);
+
+  byId("transcript").before(byId("playback"));
+  byId("controlCard").after(byId("fileProgress"));
+
+  // Upload opens the file picker in place, so the bottom bar never changes.
+  // Registered before events.js, so this replaces the old mode switch.
+  byId("modeToggleBtn").addEventListener("click", (event) => {
+    event.stopImmediatePropagation();
+    byId("fileInput").click();
+  });
 }
 
 export async function loadLayout() {
