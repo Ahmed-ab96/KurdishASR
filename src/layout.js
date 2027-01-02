@@ -31,6 +31,23 @@ function replaceWithFragment(placeholder, html) {
   placeholder.replaceWith(template.content);
 }
 
+// Keeps the main screen to record, upload, copy and share; the rest lives in More.
+function arrangeControls() {
+  const byId = (id) => document.getElementById(id);
+  const sheet = byId("transcriptMoreSheet");
+  const list = sheet.querySelector(".sheet-actions");
+  const moved = [byId("readAloudBtn"), byId("downloadBtn")];
+  moved.forEach((button) => (button.className = "sheet-action"));
+  list.prepend(...moved);
+  list.append(
+    byId("autoLangToggle").closest("label"),
+    byId("autoStopRow"),
+    byId("modelsOpenBtn"),
+  );
+  byId("transcriptMoreTitle").dataset.i18n = "more";
+  byId("controlCard").append(byId("transcriptMoreBtn"));
+}
+
 export async function loadLayout() {
   const texts = await fetchPartials();
   const textFor = (name) => texts[ALL_PARTIALS.indexOf(name)];
@@ -40,4 +57,5 @@ export async function loadLayout() {
   const main = document.getElementById("mainRoot");
   if (main) main.innerHTML = join(MAIN_PARTIALS);
   replaceWithFragment(document.getElementById("layoutBottom"), join(BOTTOM_PARTIALS));
+  arrangeControls();
 }
