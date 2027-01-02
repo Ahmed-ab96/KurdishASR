@@ -91,7 +91,7 @@ export const state = {
     ? readStore(STORE_TEXT_SIZE)
     : "normal",
   recentSpeechLangs: loadRecentSpeechLangs(),
-  autoLangEnabled: readStore(STORE_AUTO_LANG) !== "0",
+  autoLangEnabled: readStore(STORE_AUTO_LANG) === "1",
   autoStopMinutes: AUTO_STOP_OPTIONS.includes(Number(readStore(STORE_AUTO_STOP)))
     ? Number(readStore(STORE_AUTO_STOP))
     : 0,
@@ -111,7 +111,7 @@ export const state = {
   fileQueueDone: 0,
   followTranscript: true,
   historyAvailable: true,
-  historyEnabled: readStore(STORE_HISTORY_ENABLED) === "1",
+  historyEnabled: readStore(STORE_HISTORY_ENABLED) !== "0",
   historyItems: [],
   historyQuery: "",
   historyLangFilter: null,
