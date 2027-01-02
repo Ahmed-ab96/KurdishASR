@@ -1,48 +1,20 @@
-/* Flat layout: no cards, fixed bottom bar. Loaded last. */
-.page-wash { display: none; }
-.app-header { border-bottom: 0; }
-.app-main { gap: 0; padding-bottom: calc(240px + env(safe-area-inset-bottom)); }
-#controlCard, .transcript-card, .history-card, #modelCard { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding-inline: 0; }
-#modelCard { order: -2; }
-#controlCard { order: -1; padding-block: 4px; }
-#controlCard .speech-lang { flex: none; align-self: center; min-width: 200px; border: 0; border-radius: 99px; background: var(--surface-2); }
-#controlCard .control-row:first-child { justify-content: center; gap: 8px; }
-.settings-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 46px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 0.82rem; cursor: pointer; }
-.settings-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+/* The earlier layout: big mic on top, language + upload, then text and history. */
+.app-main { gap: 14px; }
+.recorder-card, #controlCard { background: transparent; border: 0; box-shadow: none; padding: 0; }
+.recorder-card .panel, .recorder-card .speak-panel { background: transparent; border: 0; box-shadow: none; }
+#controlCard .speech-lang, #controlCard .mode-switch { min-height: 52px; height: 52px; border-radius: 99px; background: var(--surface); box-shadow: var(--shadow-sm); }
+#controlCard .mode-switch { min-width: 120px; gap: 8px; }
 
-#modeToggleBtn { position: fixed; z-index: 7; bottom: calc(66px + env(safe-area-inset-bottom)); }
-#controlCard #modeToggleBtn { inset-inline-end: max(16px, calc(50% - 178px)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 76px; min-width: 0; height: 64px; padding: 0; border: 0; border-radius: 18px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 0.72rem; }
-#modeToggleBtn svg { width: 22px; height: 22px; }
-#modeToggleBtn:disabled { opacity: 0.4; }
+.ui-lang-pill { width: 44px; min-width: 0; padding: 0; justify-content: center; }
+.ui-lang-pill .ui-lang-name { display: none; }
 
-#recorderCard { position: fixed; z-index: 6; inset: auto 0 0 0; margin: 0; padding: 0 0 calc(30px + env(safe-area-inset-bottom)); background: var(--surface); border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
-#recorderCard .panel { background: transparent; border: 0; box-shadow: none; }
-#speakPanel { height: 166px; min-height: 166px; padding: 6px 0 0; gap: 0; }
-#speakPanel .record-hero { height: 136px; }
-#speakPanel .record-orbit { width: 112px; height: 112px; margin: -56px 0 0 -56px; }
-#speakPanel .waveform { inset: 44px max(100px, calc(50% - 96px)); overflow: hidden; }
-#speakPanel:not(.is-recording) .waveform { visibility: hidden; }
-#speakPanel .record-btn { width: 88px; height: 88px; gap: 0; }
-#speakPanel .record-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#speakPanel .record-pause-btn { position: absolute; z-index: 8; top: 44px; bottom: auto; inset-inline-start: max(24px, calc(50% - 162px)); inset-inline-end: auto; }
-#statusBar { position: fixed; z-index: 7; inset: auto 16px calc(8px + env(safe-area-inset-bottom)); margin: 0; justify-content: center; }
+.transcript-card .transcript-head { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; }
+.transcript-actions { display: flex; flex-wrap: nowrap; gap: 2px; width: auto; }
+.transcript-actions .chip-btn { width: 40px; min-width: 40px; min-height: 40px; padding: 0; justify-content: center; border: 0; background: transparent; font-size: 0; }
+.transcript-actions .chip-btn span:not(:has(svg)) { display: none; }
+.history-card .history-item-actions .chip-btn { width: 44px; height: 44px; flex: none; padding: 0; justify-content: center; font-size: 0; }
+.history-card .history-item-actions .chip-btn span:not(:has(svg)) { display: none; }
 
-.app-main > #fileProgress:not([hidden]) { order: -1; margin: 8px 0; }
-.transcript-card #playback { max-width: none; margin: 8px 0; padding: 8px 0; border: 0; background: transparent; box-shadow: none; }
-
-.transcript-card { overflow: visible; }
-.transcript-card .transcript-head { border: 0; padding-inline: 0; }
-.transcript { min-height: 38dvh; padding-inline: 0; background: transparent; border: 0; }
-.transcript-actions { display: flex; gap: 8px; width: 100%; }
-.transcript-actions .chip-btn { flex: 1 1 0; justify-content: center; min-height: 46px; padding: 0 6px; border: 0; white-space: nowrap; font-size: 0.76rem; }
-
-.history-card { margin-top: 24px; border-top: 1px solid var(--line); }
-.history-card::before { display: none; }
-.history-card .transcript-head { padding-inline: 0; }
-.history-item { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding-inline: 0; }
-.app-footer { border: 0; }
-.welcome-steps > li { background: transparent; border: 0; box-shadow: none; padding-inline: 0; }
-.welcome-mark { background: transparent; box-shadow: none; }
-
+.app-main > #fileProgress:not([hidden]) { margin: 0; }
+.transcript-card #playback { max-width: none; margin: 0; padding: 8px 12px; border: 0; background: transparent; box-shadow: none; }
 #settingsSheet #autoStopRow, #settingsSheet .auto-lang-toggle { min-height: 46px; padding: 0 12px; }
-.toast { margin-bottom: 190px; }

@@ -33,7 +33,7 @@ function replaceWithFragment(placeholder, html) {
   placeholder.replaceWith(template.content);
 }
 
-// Fixed bottom bar (record + upload); actions sit by the text, settings by the language.
+// Extra actions live in More (by the text) and Settings (gear in the header).
 const GEAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>`;
 
 function arrangeControls() {
@@ -58,15 +58,17 @@ function arrangeControls() {
 
   const open = document.createElement("button");
   open.type = "button";
-  open.className = "settings-btn";
-  open.innerHTML = `${GEAR}<span data-i18n="historyMenuSettings">Settings</span>`;
+  open.className = "theme-btn";
+  open.innerHTML = `<span class="theme-icon">${GEAR}</span>`;
+  open.dataset.i18nAriaLabel = "historyMenuSettings";
+  open.setAttribute("aria-label", "Settings");
   open.addEventListener("click", () => openSheet(sheet, open));
-  byId("controlCard").querySelector(".control-row").append(open);
+  document.querySelector(".header-controls").append(open);
 
   byId("transcript").before(byId("playback"));
   byId("controlCard").after(byId("fileProgress"));
 
-  // Upload opens the file picker in place, so the bottom bar never changes.
+  // Upload opens the file picker in place, so the screen never changes.
   // Registered before events.js, so this replaces the old mode switch.
   byId("modeToggleBtn").addEventListener("click", (event) => {
     event.stopImmediatePropagation();
