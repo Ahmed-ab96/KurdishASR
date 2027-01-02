@@ -18,3 +18,16 @@
 .app-main > #fileProgress:not([hidden]) { margin: 0; }
 .transcript-card #playback { max-width: none; margin: 0; padding: 8px 12px; border: 0; background: transparent; box-shadow: none; }
 #settingsSheet #autoStopRow, #settingsSheet .auto-lang-toggle { min-height: 46px; padding: 0 12px; }
+
+.history-row { display: flex; align-items: center; gap: 8px; }
+.history-row #historyFilters { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; margin: 0; }
+.history-row #historyTools { flex: none; display: flex; gap: 6px; margin: 0; margin-inline-start: auto; }
+.history-row #historyTools[hidden], .history-row #historyFilters[hidden] { display: none; }
+.history-row #historyTools .chip-btn { width: 44px; min-width: 44px; height: 44px; padding: 0; justify-content: center; font-size: 0; }
+#historySortLabel, #historySelectLabel { font-size: 0; }
+#historySelectBtn[aria-pressed="true"], .history-item-actions [data-history-action="pin"][aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+/* The open button is invisible; its overlay keeps the whole item tappable. */
+.history-card .history-item-actions [data-history-action="open"] { opacity: 0; width: 0; min-width: 0; padding: 0; border: 0; margin-inline-end: -8px; overflow: visible; }
+.history-item-actions { justify-content: flex-end; }
+.history-item-actions [data-history-action="delete"] { color: var(--danger-ink); }
+.history-item-actions [data-history-action] svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

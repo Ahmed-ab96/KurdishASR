@@ -1,4 +1,5 @@
 import { initSheet, openSheet, closeSheet } from "./sheets.js";
+import { setupTweaks } from "./tweaks.js";
 
 // Loads the HTML partials that make up the page before the app boots.
 const TOP_PARTIALS = ["welcome.html", "header.html"];
@@ -86,4 +87,5 @@ export async function loadLayout() {
   if (main) main.innerHTML = join(MAIN_PARTIALS);
   replaceWithFragment(document.getElementById("layoutBottom"), join(BOTTOM_PARTIALS));
   arrangeControls();
+  setupTweaks();
 }
