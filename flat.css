@@ -18,6 +18,75 @@
 .app-main > #fileProgress:not([hidden]) { margin: 0; }
 .transcript-card #playback { max-width: none; margin: 0; padding: 8px 12px; border: 0; background: transparent; box-shadow: none; }
 #settingsSheet #autoStopRow, #settingsSheet .auto-lang-toggle { min-height: 46px; padding: 0 12px; }
+#settingsSheet .sheet-actions { gap: 8px; }
+#settingsSheet .auto-lang-toggle,
+#settingsSheet .auto-stop-row {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: var(--bg);
+}
+#settingsSheet .auto-lang-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+#settingsSheet .auto-lang-toggle .auto-lang-label {
+  order: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: start;
+}
+#settingsSheet .auto-lang-toggle .switch-track { order: 2; margin-top: 0; }
+#settingsSheet .auto-stop-row { display: flex; align-items: center; padding: 0; }
+#settingsSheet .auto-stop-row[hidden] { display: none; }
+#settingsSheet .auto-stop-pill {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+#settingsSheet .auto-stop-row.is-off .auto-stop-pill { color: var(--text); opacity: 1; }
+#settingsSheet .auto-stop-icon svg { width: 18px; height: 18px; }
+#settingsSheet .auto-stop-label { flex: 1 1 auto; min-width: 0; text-align: start; }
+#settingsSheet .auto-stop-value {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+#settingsSheet .auto-stop-row.is-off .auto-stop-value { color: var(--muted); font-weight: 650; }
+#settingsSheet #modelsOpenBtn {
+  justify-content: flex-start;
+  min-height: 46px;
+  padding: 0 12px;
+  gap: 10px;
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-align: start;
+}
+#settingsSheet #modelsOpenBtn:hover { background: var(--surface-2); }
+#settingsSheet #modelsOpenBtn svg { width: 18px; height: 18px; }
+#settingsSheet #modelsOpenBtn > span:last-child { flex: 1 1 auto; min-width: 0; text-align: start; }
 
 .history-row { display: flex; align-items: center; gap: 8px; }
 .history-row #historyFilters { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; margin: 0; }
